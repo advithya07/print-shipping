@@ -42,6 +42,47 @@ export function estimateCustomPrint(input: {
   return { unitPrice, totalInr, totalHours };
 }
 
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[character] || character);
+}
+
+async function notifyStudio(env: Env, quote: {
+  id: string; quoteCode: string; name: string; email: string; phone: string;
+  material: string; quality: string; finish: string; weightGrams: number;
+  quantity: number; estimatedInr: number; estimatedHours: number; modelUrl: string; notes: string;
+}) {
+  if (!env.RESEND_API_KEY || !env.RESEND_FROM_EMAIL) return false;
+  const rows: [string, string][] = [
+    ['Quote code', quote.quoteCode], ['Name', quote.name], ['Email', quote.email],
+    ['Phone', quote.phone || 'Not provided'], ['Material', quote.material],
+    ['Layer resolution', quote.quality], ['Surface finish', quote.finish],
+    ['Weight per item', `${quote.weightGrams} g`], ['Quantity', String(quote.quantity)],
+    ['Estimated total', `Rs ${quote.estimatedInr}`], ['Estimated print time', `${quote.estimatedHours} hrs`],
+    ['Model link', quote.modelUrl || 'Not provided'], ['Notes', quote.notes || 'None'],
+  ];
+  const text = rows.map(([label, value]) => `${label}: ${value}`).join('\n');
+  const html = rows.map(([label, value]) => `<tr><th align="left" style="padding:8px 16px 8px 0">${escapeHtml(label)}</th><td style="padding:8px 0">${escapeHtml(value)}</td></tr>`).join('');
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${env.RESEND_API_KEY}`,
+      'Content-Type': 'application/json',
+      'Idempotency-Key': `quote-notification/${quote.id}`,
+    },
+    body: JSON.stringify({
+      from: env.RESEND_FROM_EMAIL,
+      to: ['print.shipping07@gmail.com'],
+      reply_to: quote.email,
+      subject: `New custom print request · ${quote.quoteCode}`,
+      text,
+      html: `<div style="font-family:Arial,sans-serif;color:#111"><h1>New custom print request</h1><p>${escapeHtml(quote.quoteCode)}</p><table>${html}</table></div>`,
+    }),
+  });
+  return response.ok;
+}
+
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const user = await getCurrentUser(request, env);
   if (!user) return json({ quotes: [] });
@@ -130,6 +171,16 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     )
     .run();
 
+  let notificationSent = false;
+  try {
+    notificationSent = await notifyStudio(env, {
+      id, quoteCode, name, email, phone, material, quality, finish, weightGrams,
+      quantity, estimatedInr: estimate.totalInr, estimatedHours: estimate.totalHours, modelUrl, notes,
+    });
+  } catch (error) {
+    console.error('Quote notification failed', error);
+  }
+
   return json(
     {
       quote: {
@@ -143,6 +194,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
         estimatedInr: estimate.totalInr,
         estimatedHours: estimate.totalHours,
         status: 'received',
+        notificationSent,
       },
     },
     201
