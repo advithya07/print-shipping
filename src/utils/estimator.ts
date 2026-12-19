@@ -5,8 +5,8 @@ export const MATERIALS = [
 ] as const;
 
 export const QUALITIES = [
-  { id: 'Draft (0.28mm)', mult: 0.9, speedGph: 36 },
-  { id: 'Standard (0.20mm)', mult: 1.0, speedGph: 26 },
+  { id: 'Draft (0.28mm)', mult: 1.0, speedGph: 36 },
+  { id: 'Standard (0.20mm)', mult: 1.1, speedGph: 26 },
   { id: 'Fine (0.12mm)', mult: 1.08, speedGph: 16 },
   { id: 'Ultra Fine (0.08mm)', mult: 1.15, speedGph: 11 },
 ] as const;
