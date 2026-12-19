@@ -11,8 +11,8 @@ const MATERIAL_RATE_PER_G: Record<string, number> = {
 const QUALITY_MULT: Record<string, { price: number; speedGph: number }> = {
   'Draft (0.28mm)': { price: 1.0, speedGph: 36 },
   'Standard (0.20mm)': { price: 1.1, speedGph: 26 },
-  'Fine (0.12mm)': { price: 1.08, speedGph: 16 },
-  'Ultra Fine (0.08mm)': { price: 1.15, speedGph: 11 },
+  'Fine (0.12mm)': { price: 1.0, speedGph: 16 },
+  'Ultra Fine (0.08mm)': { price: 1.08, speedGph: 11 },
 };
 
 const FINISH_ADDON: Record<string, number> = {
