@@ -2,6 +2,11 @@ name = "print-shipping"
 compatibility_date = "2025-05-01"
 pages_build_output_dir = "dist"
 
+[vars]
+EMAILJS_SERVICE_ID = "service_sp1ialp"
+EMAILJS_TEMPLATE_ID = "template_vysyiu1"
+EMAILJS_PUBLIC_KEY = "TtEAZhbk_Ek0nhRD"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "print-shipping-db"
