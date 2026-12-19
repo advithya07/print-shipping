@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronDown, Heart, Plus, Search } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, Heart, Plus, Search } from 'lucide-react';
 import type { Product } from '../types';
 import { formatInr } from '../utils/format';
 
@@ -12,6 +12,8 @@ interface ShopCatalogProps {
   onQuickAdd: (product: Product, variant: string) => void;
   onToggleWishlist: (productId: string) => void;
   onRetry: () => void;
+  mode?: 'featured' | 'all';
+  onViewAll?: () => void;
 }
 
 const CATEGORIES = ['All', 'Lighting', 'Desk', 'Living'];
@@ -25,6 +27,8 @@ export function ShopCatalog({
   onQuickAdd,
   onToggleWishlist,
   onRetry,
+  mode = 'all',
+  onViewAll,
 }: ShopCatalogProps) {
   const [category, setCategory] = useState('All');
   const [sort, setSort] = useState<'featured' | 'price_asc' | 'price_desc' | 'print_time'>('featured');
@@ -33,6 +37,7 @@ export function ShopCatalog({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = products.filter((p) => {
+      if (mode === 'featured' && !p.featured) return false;
       if (category !== 'All' && p.category !== category) return false;
       if (q && !p.name.toLowerCase().includes(q) && !p.shortDesc.toLowerCase().includes(q) && !p.material.toLowerCase().includes(q)) {
         return false;
@@ -43,7 +48,7 @@ export function ShopCatalog({
     if (sort === 'price_desc') return [...list].sort((a, b) => b.priceInr - a.priceInr);
     if (sort === 'print_time') return [...list].sort((a, b) => a.printHours - b.printHours);
     return list;
-  }, [products, category, sort, search]);
+  }, [products, category, sort, search, mode]);
 
   return (
     <section
@@ -53,14 +58,14 @@ export function ShopCatalog({
       <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h2 className="font-display text-[clamp(2rem,4vw,3.3rem)] font-bold leading-[0.98] tracking-[-0.03em] text-[#111111]">
-            Shop All Editions
+            {mode === 'featured' ? 'Featured Editions' : 'Shop All Editions'}
           </h2>
           <p className="mt-2 text-[15px] text-[#525252]">
             Use code <span className="font-medium text-[#111111]">FIRST10</span> for 10% off your first order above Rs 400.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        {mode === 'all' && <div className="flex flex-wrap items-center gap-3">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#666666]" />
             <input
@@ -87,10 +92,10 @@ export function ShopCatalog({
             </select>
             <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#525252]" />
           </div>
-        </div>
+        </div>}
       </div>
 
-      <div className="mt-8 flex flex-wrap items-center gap-2 border-b border-[rgba(30,30,30,0.1)] pb-6">
+      {mode === 'all' && <div className="mt-8 flex flex-wrap items-center gap-2 border-b border-[rgba(30,30,30,0.1)] pb-6">
         {CATEGORIES.map((cat) => {
           const active = category === cat;
           return (
@@ -111,7 +116,7 @@ export function ShopCatalog({
         <span className="ml-auto tabular-nums text-[13px] text-[#5a5a5a]">
           {filtered.length} {filtered.length === 1 ? 'object' : 'objects'}
         </span>
-      </div>
+      </div>}
 
       {loading && (
         <div className="mt-10 grid grid-cols-1 gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
@@ -235,6 +240,7 @@ export function ShopCatalog({
           })}
         </div>
       )}
+      {mode === 'featured' && <div className="mt-12 flex justify-center"><button onClick={onViewAll} className="inline-flex items-center gap-2 rounded-full border border-[#111] px-6 py-3 text-[13px] font-medium uppercase tracking-[0.06em] hover:bg-[#111] hover:text-[#f2f2f2]">Visit the full shop <ArrowUpRight className="h-4 w-4" /></button></div>}
     </section>
   );
 }

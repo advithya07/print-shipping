@@ -9,6 +9,7 @@ import { Header } from './components/Header';
 import { HeroEcho } from './components/HeroEcho';
 import { PhilosophySection } from './components/PhilosophySection';
 import { ProductModal } from './components/ProductModal';
+import { ProductPage } from './components/ProductPage';
 import { ServicesSection } from './components/ServicesSection';
 import { ShopCatalog } from './components/ShopCatalog';
 import { ShowcaseGrid } from './components/ShowcaseGrid';
@@ -43,6 +44,7 @@ function writeGuestBag(items: StoredGuestItem[]) {
 }
 
 export function App() {
+  const [route, setRoute] = useState(() => window.location.pathname);
   const [products, setProducts] = useState<Product[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [productsError, setProductsError] = useState<string | null>(null);
@@ -152,10 +154,27 @@ export function App() {
     };
   }, [loadProducts, syncUserCollections]);
 
+  useEffect(() => {
+    const onPopState = () => setRoute(window.location.pathname);
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const navigate = useCallback((path: string) => {
+    if (window.location.pathname !== path) window.history.pushState({}, '', path);
+    setRoute(path);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setSelectedProduct(null);
+  }, []);
+
   const jumpTo = useCallback((id: string) => {
+    if (id === 'shop') { navigate('/shop'); return; }
+    if (route !== '/') { navigate('/'); window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }), 60); return; }
     const el = document.getElementById(id);
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, []);
+  }, [navigate, route]);
+
+  const openProduct = useCallback((product: Product) => navigate(`/products/${product.slug}`), [navigate]);
 
   const handleAddToBag = async (product: Product, variant: string, quantity = 1) => {
     const existing = bag.find((i) => i.productId === product.id && i.variant === variant);
@@ -269,9 +288,16 @@ export function App() {
         onJumpTo={jumpTo}
       />
 
-      <main>
+      {route === '/shop' ? <ShopCatalog
+        products={products} loading={loadingProducts} error={productsError} wishlistIds={wishlistIds}
+        onSelect={openProduct} onQuickAdd={(p, variant) => handleAddToBag(p, variant, 1)}
+        onToggleWishlist={handleToggleWishlist} onRetry={loadProducts} mode="all"
+      /> : route.startsWith('/products/') ? (() => {
+        const product = products.find((item) => `/products/${item.slug}` === route);
+        return product ? <ProductPage product={product} saved={wishlistIds.has(product.id)} onBack={() => navigate('/shop')} onAdd={handleAddToBag} onWishlist={handleToggleWishlist} /> : <main className="mx-auto max-w-[1380px] px-5 py-32 text-center"><h1 className="font-display text-4xl font-bold">{loadingProducts ? 'Loading edition…' : 'Edition not found'}</h1><button onClick={() => navigate('/shop')} className="mt-6 underline underline-offset-4">Return to the shop</button></main>;
+      })() : <main>
         <HeroEcho
-          onShop={() => jumpTo('shop')}
+          onShop={() => navigate('/shop')}
           onCustom={() => jumpTo('custom-estimator')}
         />
 
@@ -279,7 +305,7 @@ export function App() {
 
         <ShowcaseGrid
           products={products}
-          onSelect={(p) => setSelectedProduct(p)}
+          onSelect={openProduct}
         />
 
         <ShopCatalog
@@ -287,10 +313,12 @@ export function App() {
           loading={loadingProducts}
           error={productsError}
           wishlistIds={wishlistIds}
-          onSelect={(p) => setSelectedProduct(p)}
+          onSelect={openProduct}
           onQuickAdd={(p, variant) => handleAddToBag(p, variant, 1)}
           onToggleWishlist={handleToggleWishlist}
           onRetry={loadProducts}
+          mode="featured"
+          onViewAll={() => navigate('/shop')}
         />
 
         <ServicesSection
@@ -305,7 +333,7 @@ export function App() {
           preset={estimatorPreset}
           onQuoteCreated={(code) => showToast(`Quote ${code} received.`)}
         />
-      </main>
+      </main>}
 
       <Footer
         onJumpTo={jumpTo}
