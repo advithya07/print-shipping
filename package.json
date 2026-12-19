@@ -1,0 +1,31 @@
+{
+  "name": "print-shipping",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "cf:dev": "npx wrangler pages dev dist --local",
+    "db:migrate:local": "npx wrangler d1 execute print-shipping-db --local --file=./schema.sql",
+    "db:seed:local": "npx wrangler d1 execute print-shipping-db --local --file=./seed.sql",
+    "db:migrate:remote": "npx wrangler d1 execute print-shipping-db --remote --file=./schema.sql",
+    "db:seed:remote": "npx wrangler d1 execute print-shipping-db --remote --file=./seed.sql"
+  },
+  "dependencies": {
+    "lucide-react": "^0.511.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250525.0",
+    "@tailwindcss/vite": "^4.1.7",
+    "@types/react": "^19.1.5",
+    "@types/react-dom": "^19.1.5",
+    "@vitejs/plugin-react": "^4.5.0",
+    "tailwindcss": "^4.1.7",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}

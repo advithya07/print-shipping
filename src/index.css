@@ -1,0 +1,252 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Clash Display", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Satoshi", "Helvetica Neue", Arial, sans-serif;
+  --font-serif: "Boska", Georgia, serif;
+
+  --color-ground: #f2f2f2;
+  --color-plinth: #e8e7e4;
+  --color-surface: #ffffff;
+  --color-ink: #111111;
+  --color-ink-soft: #4e4e4e;
+  --color-ink-muted: #666666;
+  --color-footer: #1e1e1e;
+  --color-footer-ink: #f6f6f6;
+  --color-rule: rgba(30, 30, 30, 0.12);
+  --color-rule-strong: rgba(30, 30, 30, 0.28);
+  --color-echo-1: #bfbfbf;
+  --color-echo-2: #c9c9c9;
+  --color-echo-3: #d1d1d1;
+  --color-echo-4: #d9d9d9;
+}
+
+@layer base {
+  html {
+    background-color: #f2f2f2;
+    color: #111111;
+    font-family: var(--font-body);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    caret-color: #111111;
+  }
+
+  body {
+    background-color: #f2f2f2;
+    color: #111111;
+    overflow-x: hidden;
+    min-height: 100vh;
+  }
+
+  ::selection {
+    background-color: #111111;
+    color: #f2f2f2;
+  }
+
+  :focus-visible {
+    outline: 2px solid #111111;
+    outline-offset: 2px;
+  }
+
+  /* Custom Swiss minimal scrollbars */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #ececec;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #b6b5b5;
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #6f6f6f;
+  }
+}
+
+/* Display & Editorial utilities */
+.font-display {
+  font-family: var(--font-display);
+  word-spacing: 0.06em;
+}
+.font-body {
+  font-family: var(--font-body);
+}
+.font-editorial {
+  font-family: var(--font-serif);
+  font-style: italic;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Typographic Echo Stack */
+.echo-stage {
+  position: relative;
+  display: inline-block;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(3.6rem, 12.2vw, 11.2rem);
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  text-transform: uppercase;
+  user-select: none;
+}
+
+.echo-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.echo-layer-1 { transform: translate(-0.04em, -0.04em); color: #bfbfbf; z-index: 4; }
+.echo-layer-2 { transform: translate(-0.08em, -0.08em); color: #c9c9c9; z-index: 3; }
+.echo-layer-3 { transform: translate(-0.12em, -0.12em); color: #d1d1d1; z-index: 2; }
+.echo-layer-4 { transform: translate(-0.16em, -0.16em); color: #d9d9d9; z-index: 1; }
+
+.echo-main {
+  position: relative;
+  z-index: 5;
+  color: #111111;
+  white-space: nowrap;
+}
+
+/* Clip-path image reveal & signature micro-interactions */
+.editorial-media {
+  overflow: hidden;
+  background-color: #e8e7e4;
+}
+
+.editorial-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: grayscale(22%);
+  transition:
+    filter 700ms cubic-bezier(0.77, 0, 0.175, 1),
+    transform 700ms cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+.editorial-card:hover .editorial-media img,
+.editorial-card:focus-visible .editorial-media img {
+  filter: grayscale(0%);
+  transform: scale(1.05);
+}
+
+/* Scroll reveal: visible by default when JS fails, animated smoothly on intersection */
+.reveal-clip {
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 700ms cubic-bezier(0.77, 0, 0.175, 1), transform 700ms cubic-bezier(0.77, 0, 0.175, 1);
+}
+.reveal-clip.reveal-pending {
+  clip-path: inset(8% 0 0 0);
+  transform: translateY(18px);
+}
+.reveal-clip.reveal-visible {
+  clip-path: inset(0 0 0 0);
+  transform: translateY(0);
+}
+
+/* Service card 64x64 geometric icon rotation */
+.service-icon-box {
+  width: 64px;
+  height: 64px;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), background-color 300ms ease, color 300ms ease;
+}
+.service-card:hover .service-icon-box {
+  transform: rotate(12deg);
+  background-color: #111111;
+  color: #f2f2f2;
+}
+
+/* Drawer & modal entrance */
+@keyframes slideInRight {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes popIn {
+  from { opacity: 0; transform: translateY(12px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.animate-drawer {
+  animation: slideInRight 360ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.animate-fade {
+  animation: fadeIn 220ms ease-out forwards;
+}
+.animate-pop {
+  animation: popIn 300ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Pill showcase hover lens */
+.pill-lens {
+  opacity: 0;
+  transform: scale(0.88);
+  transition:
+    opacity 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pill-card:hover .pill-lens,
+.pill-card:focus-visible .pill-lens {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Range slider themed from palette */
+input[type="range"].swiss-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 2px;
+  background: rgba(17, 17, 17, 0.2);
+  border-radius: 999px;
+  cursor: pointer;
+}
+input[type="range"].swiss-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #111111;
+  border: 2px solid #f2f2f2;
+  cursor: pointer;
+  transition: transform 160ms ease;
+}
+input[type="range"].swiss-range::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+input[type="range"].swiss-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #111111;
+  border: 2px solid #f2f2f2;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-clip.reveal-pending {
+    clip-path: none;
+    transform: none;
+  }
+  .editorial-media img,
+  .service-icon-box,
+  .pill-lens {
+    transition: none;
+  }
+  .animate-drawer,
+  .animate-fade,
+  .animate-pop {
+    animation: none;
+  }
+}
