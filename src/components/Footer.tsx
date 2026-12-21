@@ -35,13 +35,18 @@ export function Footer({ onJumpTo, onOpenAccount, onOpenBag }: FooterProps) {
         <div className="grid grid-cols-1 gap-12 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <div className="flex items-center gap-2.5 text-[#f6f6f6]">
-              <BrandMark className="h-6 w-6" />
-              <span className="font-display text-[18px] font-bold tracking-[0.01em] uppercase">
-                Print Shipping
+              <BrandMark className="h-6 w-6 shrink-0" />
+              <span className="flex flex-col leading-none">
+                <span className="font-display text-[18px] font-bold tracking-[0.01em] uppercase whitespace-nowrap">
+                  Print Shipping
+                </span>
+                <span className="font-display mt-[3px] text-[10px] font-medium tracking-[0.04em] text-[#b4b4b4] whitespace-nowrap">
+                  A VAROM initiative
+                </span>
               </span>
             </div>
             <p className="mt-4 max-w-[30ch] text-[14px] leading-[1.6] text-[#b4b4b4]">
-              A VAROM initiative. Independent 3D-printing studio producing matte architectural lighting, deskware, and commissioned runs on demand across India.
+              Independent 3D-printing studio producing matte architectural lighting, deskware, and commissioned runs on demand across India.
             </p>
           </div>
 

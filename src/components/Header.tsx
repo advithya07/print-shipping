@@ -35,18 +35,23 @@ export function Header({ user, bagCount, onOpenBag, onOpenAccount, onJumpTo }: H
         WebkitBackdropFilter: 'blur(12px)',
       }}
     >
-      <div className="mx-auto flex h-full max-w-[1380px] items-center justify-between px-5 sm:px-8 lg:px-12">
+      <div className="mx-auto flex h-full max-w-[1380px] items-center justify-between px-4 sm:px-8 lg:px-12">
         <a
           href="#top"
           onClick={(e) => {
             e.preventDefault();
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
-          className="flex items-center gap-2.5 text-[#111111] transition-opacity duration-150 hover:opacity-70"
+          className="flex shrink-0 items-center gap-2 sm:gap-2.5 text-[#111111] transition-opacity duration-150 hover:opacity-70"
         >
-          <BrandMark className="h-6 w-6" />
-          <span className="font-display text-[17px] font-bold tracking-[0.01em] uppercase whitespace-nowrap">
-            Print Shipping
+          <BrandMark className="h-5 w-5 sm:h-6 sm:w-6 shrink-0" />
+          <span className="flex flex-col leading-none">
+            <span className="font-display text-[15px] sm:text-[17px] font-bold tracking-[0.01em] uppercase whitespace-nowrap">
+              Print Shipping
+            </span>
+            <span className="font-display mt-[3px] text-[9.5px] sm:text-[10px] font-medium tracking-[0.04em] text-[#4e4e4e] whitespace-nowrap">
+              A VAROM initiative
+            </span>
           </span>
         </a>
 
@@ -63,12 +68,12 @@ export function Header({ user, bagCount, onOpenBag, onOpenAccount, onJumpTo }: H
           ))}
         </nav>
 
-        <div className="flex items-center gap-2.5 sm:gap-3.5">
+        <div className="flex items-center gap-1 sm:gap-3.5">
           <button
             type="button"
             onClick={onOpenAccount}
             aria-label={user ? 'Open account' : 'Sign in'}
-            className="flex cursor-pointer items-center gap-1.5 px-2.5 py-2 text-[13px] font-medium text-[#111111] transition-colors duration-120 hover:text-[#838282]"
+            className="flex cursor-pointer items-center gap-1.5 px-2 py-2 sm:px-2.5 text-[13px] font-medium text-[#111111] transition-colors duration-120 hover:text-[#838282]"
           >
             <UserIcon className="h-4 w-4 stroke-[1.75]" />
             <span className="hidden sm:inline">{user ? user.name.split(' ')[0] : 'Account'}</span>
@@ -78,7 +83,7 @@ export function Header({ user, bagCount, onOpenBag, onOpenAccount, onJumpTo }: H
             type="button"
             onClick={onOpenBag}
             aria-label={`Shopping bag with ${bagCount} items`}
-            className="relative flex cursor-pointer items-center gap-1.5 px-2.5 py-2 text-[13px] font-medium text-[#111111] transition-colors duration-120 hover:text-[#838282]"
+            className="relative flex cursor-pointer items-center gap-1.5 px-2 py-2 sm:px-2.5 text-[13px] font-medium text-[#111111] transition-colors duration-120 hover:text-[#838282]"
           >
             <ShoppingBag className="h-4 w-4 stroke-[1.75]" />
             <span className="tabular-nums text-[13px]">{bagCount}</span>
@@ -96,7 +101,7 @@ export function Header({ user, bagCount, onOpenBag, onOpenAccount, onJumpTo }: H
             type="button"
             onClick={() => setMenuOpen((v) => !v)}
             aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-[rgba(30,30,30,0.16)] text-[#111111] md:hidden"
+            className="inline-flex h-9 w-9 sm:h-10 sm:w-10 cursor-pointer items-center justify-center rounded-full border border-[rgba(30,30,30,0.16)] text-[#111111] md:hidden"
           >
             {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
