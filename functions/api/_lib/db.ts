@@ -3,6 +3,9 @@ export interface Env {
   EMAILJS_SERVICE_ID?: string;
   EMAILJS_TEMPLATE_ID?: string;
   EMAILJS_PUBLIC_KEY?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  GOOGLE_REDIRECT_URI?: string;
 }
 
 export interface UserRow {
@@ -13,6 +16,9 @@ export interface UserRow {
   password_hash: string;
   password_salt: string;
   role: 'customer' | 'admin';
+  google_sub?: string | null;
+  avatar_url?: string;
+  auth_provider?: string;
   created_at: string;
 }
 
@@ -22,6 +28,8 @@ export interface PublicUser {
   email: string;
   phone: string;
   role: 'customer' | 'admin';
+  avatarUrl?: string;
+  authProvider?: string;
   createdAt: string;
 }
 
@@ -124,6 +132,8 @@ export function publicUser(row: UserRow): PublicUser {
     email: row.email,
     phone: row.phone || '',
     role: row.role,
+    avatarUrl: row.avatar_url || '',
+    authProvider: row.auth_provider || 'password',
     createdAt: row.created_at,
   };
 }

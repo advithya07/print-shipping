@@ -46,7 +46,7 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  me: () => request<{ user: User | null }>('/api/auth/me'),
+  me: () => request<{ user: User | null; googleEnabled?: boolean }>('/api/auth/me'),
 
   register: (payload: { name: string; email: string; phone?: string; password: string }) =>
     request<{ user: User }>('/api/auth/register', { method: 'POST', body: JSON.stringify(payload) }),

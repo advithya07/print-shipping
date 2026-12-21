@@ -43,6 +43,14 @@ function writeGuestBag(items: StoredGuestItem[]) {
   }
 }
 
+const AUTH_ERROR_MESSAGES: Record<string, string> = {
+  google_cancelled: 'Google sign-in was cancelled. You can try again or sign in with email.',
+  google_failed: 'Could not complete Google sign-in. Please try again.',
+  google_unverified: 'Your Google account email is not verified. Use a verified Google email or sign in with email.',
+  google_conflict: 'This email is already linked to a different Google account.',
+  google_not_configured: 'Google Sign-In is still being configured. Please use email and password for now.',
+};
+
 export function App() {
   const [route, setRoute] = useState(() => window.location.pathname);
   const [products, setProducts] = useState<Product[]>([]);
@@ -50,6 +58,8 @@ export function App() {
   const [productsError, setProductsError] = useState<string | null>(null);
 
   const [user, setUser] = useState<User | null>(null);
+  const [googleEnabled, setGoogleEnabled] = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [bag, setBag] = useState<CartItem[]>([]);
   const [wishlistIds, setWishlistIds] = useState<Set<string>>(new Set());
   const [promo, setPromo] = useState<{ code: string; discountInr: number; description: string } | null>(null);
@@ -140,19 +150,46 @@ export function App() {
 
   useEffect(() => {
     let alive = true;
+    const params = new URLSearchParams(window.location.search);
+    const oauthStatus = params.get('auth');
+    const oauthError = params.get('auth_error');
+    if (oauthStatus || oauthError) {
+      params.delete('auth');
+      params.delete('auth_error');
+      const nextSearch = params.toString();
+      const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+      window.history.replaceState({}, '', nextUrl);
+    }
+
     (async () => {
       const [catalog, meRes] = await Promise.all([
         loadProducts(),
-        api.me().catch(() => ({ user: null })),
+        api.me().catch(() => ({ user: null, googleEnabled: true })),
       ]);
       if (!alive) return;
+      setGoogleEnabled(meRes.googleEnabled !== false);
       setUser(meRes.user);
       await syncUserCollections(meRes.user, catalog);
+
+      if (oauthError) {
+        setAuthError(AUTH_ERROR_MESSAGES[oauthError] || 'Google sign-in failed. Please try again.');
+        setAccountOpen(true);
+      } else if (oauthStatus === 'google_success' && meRes.user) {
+        showToast(`Signed in as ${meRes.user.name.split(' ')[0]}`);
+        try {
+          if (sessionStorage.getItem('ps_pending_checkout') === '1') {
+            sessionStorage.removeItem('ps_pending_checkout');
+            setCheckoutOpen(true);
+          }
+        } catch {
+          // Ignore storage errors
+        }
+      }
     })();
     return () => {
       alive = false;
     };
-  }, [loadProducts, syncUserCollections]);
+  }, [loadProducts, showToast, syncUserCollections]);
 
   useEffect(() => {
     const onPopState = () => setRoute(window.location.pathname);
@@ -370,8 +407,12 @@ export function App() {
       {accountOpen && (
         <AccountDrawer
           user={user}
+          googleEnabled={googleEnabled}
+          initialAuthError={authError}
+          pendingCheckout={pendingCheckout}
           onClose={() => {
             setPendingCheckout(false);
+            setAuthError(null);
             setAccountOpen(false);
           }}
           onAuthChange={handleAuthChange}

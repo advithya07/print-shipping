@@ -16,6 +16,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     .first<UserRow>();
   if (!row) return json({ error: 'Email or password is incorrect.' }, 401);
 
+  if (!row.password_hash || row.password_hash.startsWith('!')) {
+    return json({ error: 'This account uses Google Sign-In. Click Continue with Google.' }, 401);
+  }
+
   const ok = await verifyPassword(password, row.password_salt, row.password_hash);
   if (!ok) return json({ error: 'Email or password is incorrect.' }, 401);
 

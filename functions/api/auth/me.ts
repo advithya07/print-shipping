@@ -4,8 +4,9 @@ import { badRequest, json, publicUser, unauthorized } from '../_lib/db';
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const user = await getCurrentUser(request, env);
-  if (!user) return json({ user: null });
-  return json({ user: publicUser(user) });
+  const googleEnabled = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+  if (!user) return json({ user: null, googleEnabled });
+  return json({ user: publicUser(user), googleEnabled });
 };
 
 export const onRequestPatch: PagesFunction<Env> = async ({ request, env }) => {

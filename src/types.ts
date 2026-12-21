@@ -43,6 +43,8 @@ export interface User {
   email: string;
   phone: string;
   role: 'customer' | 'admin';
+  avatarUrl?: string;
+  authProvider?: string;
   createdAt: string;
 }
 
