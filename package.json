@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/prerender-compliance.mjs",
     "preview": "vite preview",
     "cf:dev": "npx wrangler pages dev dist --local",
     "db:migrate:local": "npx wrangler d1 execute print-shipping-db --local --file=./schema.sql",

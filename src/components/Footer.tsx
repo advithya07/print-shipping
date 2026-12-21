@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { ArrowRight, Mail, MapPin, Package } from 'lucide-react';
 import { api } from '../api';
+import { POLICIES_DATA } from '../data/policies';
 import { BrandMark } from './Icons';
 
 interface FooterProps {
   onJumpTo: (id: string) => void;
+  onNavigate: (path: string) => void;
   onOpenAccount: () => void;
   onOpenBag: () => void;
 }
 
-export function Footer({ onJumpTo, onOpenAccount, onOpenBag }: FooterProps) {
+export function Footer({ onJumpTo, onNavigate, onOpenAccount, onOpenBag }: FooterProps) {
   const [email, setEmail] = useState('');
   const [status, setStatus] = useState<'idle' | 'saving' | 'done' | 'error'>('idle');
   const [message, setMessage] = useState('');
@@ -94,6 +96,15 @@ export function Footer({ onJumpTo, onOpenAccount, onOpenBag }: FooterProps) {
                 </button>
               </li>
               <li className="flex items-center gap-2 text-[#b4b4b4]">
+                <Mail className="h-4 w-4 shrink-0" />
+                <a
+                  href={`mailto:${POLICIES_DATA.email}`}
+                  className="break-all transition-colors hover:text-[#f6f6f6]"
+                >
+                  {POLICIES_DATA.email}
+                </a>
+              </li>
+              <li className="flex items-center gap-2 text-[#b4b4b4]">
                 <Package className="h-4 w-4 shrink-0" />
                 <span>Free prepaid shipping over Rs 999</span>
               </li>
@@ -139,9 +150,26 @@ export function Footer({ onJumpTo, onOpenAccount, onOpenBag }: FooterProps) {
           </div>
         </div>
 
-        <div className="mt-16 flex flex-wrap items-center justify-between gap-4 border-t border-[rgba(255,255,255,0.08)] pt-7 text-[13px] text-[#a6a6a6]">
-          <span>© {new Date().getFullYear()} Print Shipping · A VAROM initiative. All rights reserved.</span>
-          <span>Made to order · Code FIRST10 for 10% off first order</span>
+        <div className="mt-16 border-t border-[rgba(255,255,255,0.08)] pt-7">
+          <nav aria-label="Policies and studio info" className="flex flex-wrap items-center gap-x-6 gap-y-2.5 text-[13px] text-[#c7c7c7]">
+            {POLICIES_DATA.pages.map((item) => (
+              <a
+                key={item.slug}
+                href={item.path}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate(item.path);
+                }}
+                className="transition-colors hover:text-[#f6f6f6] hover:underline underline-offset-4"
+              >
+                {item.navLabel}
+              </a>
+            ))}
+          </nav>
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-4 text-[13px] text-[#a6a6a6]">
+            <span>© {new Date().getFullYear()} Print Shipping · A VAROM initiative. All rights reserved.</span>
+            <span>Made to order · Code FIRST10 for 10% off first order</span>
+          </div>
         </div>
       </div>
     </footer>

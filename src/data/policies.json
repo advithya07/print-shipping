@@ -1,0 +1,277 @@
+{
+  "brandName": "Print Shipping",
+  "initiative": "A VAROM initiative",
+  "siteUrl": "https://print-shipping.pages.dev",
+  "email": "print.shipping@varoms.com",
+  "country": "India",
+  "founders": "Advithya Bhardwaj and Vanshika Bhatt",
+  "lastUpdated": "December 22, 2026",
+  "pages": [
+    {
+      "slug": "about",
+      "path": "/about",
+      "navLabel": "About Us",
+      "title": "About Print Shipping",
+      "description": "Learn about Print Shipping, a VAROM initiative producing architectural 3D-printed lighting, deskware, and home objects made to order in India.",
+      "lead": "Print Shipping is a VAROM initiative founded by Advithya Bhardwaj and Vanshika Bhatt. We design and 3D-print matte architectural lighting, deskware, home objects, and custom runs on demand across India.",
+      "facts": [
+        { "label": "Studio", "value": "Print Shipping (A VAROM initiative)" },
+        { "label": "Founders", "value": "Advithya Bhardwaj and Vanshika Bhatt" },
+        { "label": "Operating Region", "value": "India" },
+        { "label": "Price Range", "value": "Rs 349 to Rs 1,699 (INR)" }
+      ],
+      "sections": [
+        {
+          "heading": "What We Make",
+          "paragraphs": [
+            "Every edition in our catalog is produced locally using FDM additive manufacturing in matte PLA and heat-conscious PETG finishes. Current categories include Lighting, Desk objects, Living pieces, and curated Sets priced transparently in Indian Rupees (INR)."
+          ],
+          "bullets": [
+            "Made-to-order lighting, planters, incense holders, stands, bookends, and trays",
+            "Clear INR pricing, weights, dimensions, and layer-height specs listed on every product page",
+            "Custom 3D-printing quotes via our on-site estimator for prototypes and small runs"
+          ]
+        },
+        {
+          "heading": "How Orders Work",
+          "paragraphs": [
+            "Orders are printed to order after confirmation rather than mass-warehoused. This keeps material waste low and lets us inspect each piece before packing and dispatching across India."
+          ]
+        },
+        {
+          "heading": "Contact the Studio",
+          "paragraphs": [
+            "For product questions, custom commissions, or order support, email print.shipping@varoms.com with your order code or enquiry details."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "contact",
+      "path": "/contact",
+      "navLabel": "Contact Us",
+      "title": "Contact Us",
+      "description": "Reach Print Shipping, a VAROM initiative, for order support, shipping queries, cancellations, refunds, and custom 3D-printing enquiries.",
+      "lead": "Need help with an order, custom print quote, cancellation, or delivery issue? Write to our studio team directly and include your order code if you have one.",
+      "facts": [
+        { "label": "Brand", "value": "Print Shipping (A VAROM initiative)" },
+        { "label": "Support Email", "value": "print.shipping@varoms.com" },
+        { "label": "Dispatch & Service Area", "value": "India" },
+        { "label": "Order Tracking", "value": "Account & Orders panel on this website" }
+      ],
+      "sections": [
+        {
+          "heading": "Order & Payment Support",
+          "paragraphs": [
+            "Email print.shipping@varoms.com with your order code (for example, PS-XXXXXX) for status updates, address corrections before dispatch, cancellations prior to printing, or payment verification queries."
+          ],
+          "bullets": [
+            "Damaged or defective items: email clear unboxing and product photos within 48 hours of delivery",
+            "Payment queries: include the Razorpay payment ID shown on your order confirmation",
+            "Custom print quotes: use the Custom Print Estimator on the homepage for faster review"
+          ]
+        },
+        {
+          "heading": "Response Expectations",
+          "paragraphs": [
+            "All support requests are handled over email at print.shipping@varoms.com. Existing customers can also view live order status history inside the Account & Orders drawer on the storefront."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "shipping-policy",
+      "path": "/shipping-policy",
+      "navLabel": "Shipping Policy",
+      "title": "Shipping & Delivery Policy",
+      "description": "Shipping charges, made-to-order dispatch timelines, Cash on Delivery fees, and pan-India delivery details for Print Shipping.",
+      "lead": "All Print Shipping editions are printed to order and shipped across India. Shipping charges are shown clearly in your bag and at checkout before you pay.",
+      "facts": [
+        { "label": "Prepaid Orders Above Rs 999", "value": "Free shipping" },
+        { "label": "Prepaid Orders Up to Rs 999", "value": "Rs 73 flat shipping" },
+        { "label": "Cash on Delivery (COD)", "value": "+Rs 35 COD handling fee" },
+        { "label": "Delivery Region", "value": "Across India (6-digit serviceable PIN codes)" }
+      ],
+      "sections": [
+        {
+          "heading": "Processing & Dispatch Time",
+          "paragraphs": [
+            "Because every piece is 3D-printed on demand, orders move through printing, cooling, finishing, and quality inspection before dispatch."
+          ],
+          "bullets": [
+            "Solo editions: typically printed and dispatched within 2 to 4 business days",
+            "Multi-piece sets and custom runs: typically dispatched within 3 to 6 business days",
+            "Orders placed on weekends or public holidays enter the print queue on the next working day"
+          ]
+        },
+        {
+          "heading": "Estimated Delivery Timelines",
+          "paragraphs": [
+            "Once handed to our courier partner, transit generally takes 3 to 7 business days depending on the destination PIN code in India. Remote locations may require extra transit time."
+          ]
+        },
+        {
+          "heading": "Shipping Charges",
+          "paragraphs": [
+            "Prepaid orders with a net item subtotal above Rs 999 qualify for free shipping. Prepaid orders of Rs 999 or below carry a flat Rs 73 shipping fee. Cash on Delivery orders incur an additional Rs 35 COD fee."
+          ]
+        },
+        {
+          "heading": "Address Accuracy & Damaged Parcels",
+          "paragraphs": [
+            "Please double-check your recipient name, phone number, street address, and 6-digit PIN code at checkout. If a parcel arrives damaged, email print.shipping@varoms.com within 48 hours of delivery with photos of the outer box and item so we can arrange a replacement."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "refund-policy",
+      "path": "/refund-policy",
+      "navLabel": "Refund & Cancellation",
+      "title": "Cancellation & Refund Policy",
+      "description": "Clear cancellation windows, replacement eligibility, and 5 to 7 business day refund timelines for Print Shipping orders.",
+      "lead": "Every Print Shipping piece is produced to order. We keep our cancellation, replacement, and refund rules straightforward and fair.",
+      "facts": [
+        { "label": "Cancellation Window", "value": "Anytime before printing begins" },
+        { "label": "Damage / Defect Report", "value": "Within 48 hours of delivery with photos" },
+        { "label": "Refund Timeline", "value": "5 to 7 business days to original source" },
+        { "label": "Support Contact", "value": "print.shipping@varoms.com" }
+      ],
+      "sections": [
+        {
+          "heading": "Order Cancellations",
+          "paragraphs": [
+            "You can cancel an order at no charge before it enters printing. Email print.shipping@varoms.com immediately with your order code. Once printing has started or a custom commission is in production, cancellations may not be possible."
+          ]
+        },
+        {
+          "heading": "Replacements & Returns",
+          "paragraphs": [
+            "If your order arrives damaged in transit, incomplete, or visibly defective, email print.shipping@varoms.com within 48 hours of delivery with clear photos of the packaging and object. Minor layer lines and subtle matte texture variations are a normal characteristic of FDM 3D printing and are not treated as defects."
+          ],
+          "bullets": [
+            "Verified transit damage or print defects qualify for a free replacement print or a refund",
+            "Custom-commissioned prints made to customer specifications are non-returnable unless damaged or defective on arrival",
+            "Please keep the original packaging until the support review is complete"
+          ]
+        },
+        {
+          "heading": "Refund Processing Timeline",
+          "paragraphs": [
+            "Approved refunds are initiated within 1 to 2 business days of confirmation and credited back to your original payment method (UPI, card, or netbanking via Razorpay) within 5 to 7 business days, depending on your bank or payment provider."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "terms",
+      "path": "/terms",
+      "navLabel": "Terms & Conditions",
+      "title": "Terms & Conditions",
+      "description": "Terms governing product orders, pricing, payments, made-to-order specifications, and website use at Print Shipping.",
+      "lead": "By browsing print-shipping.pages.dev or placing an order with Print Shipping (a VAROM initiative), you agree to the terms below.",
+      "facts": [
+        { "label": "Storefront", "value": "print-shipping.pages.dev" },
+        { "label": "Operator", "value": "Print Shipping (A VAROM initiative)" },
+        { "label": "Currency", "value": "Indian Rupees (INR)" },
+        { "label": "Governing Law", "value": "Laws of India" }
+      ],
+      "sections": [
+        {
+          "heading": "Products & Made-to-Order Finish",
+          "paragraphs": [
+            "All listed objects are 3D-printed on demand using matte PLA or PETG polymers. Product photos represent studio lighting and finishes; slight differences in tone, matte sheen, or fine layer lines are inherent to additive manufacturing."
+          ]
+        },
+        {
+          "heading": "Pricing & Promotions",
+          "paragraphs": [
+            "Every product price is listed transparently in Indian Rupees (INR). Shipping charges and any Cash on Delivery fee are calculated and displayed before order placement. Promotional codes such as FIRST10 (10% off a qualifying first order) apply only where stated and may be updated or discontinued without prior notice."
+          ]
+        },
+        {
+          "heading": "Payments & Order Acceptance",
+          "paragraphs": [
+            "Online prepaid payments (UPI, debit/credit cards, and netbanking) are processed through Razorpay Standard Checkout. Cash on Delivery is available where offered at checkout for an extra Rs 35 fee. We reserve the right to cancel or refund an order if stock cannot be fulfilled, pricing displays an obvious technical error, or payment verification fails."
+          ]
+        },
+        {
+          "heading": "User Accounts & Responsibilities",
+          "paragraphs": [
+            "You are responsible for maintaining the accuracy of your shipping details, keeping your account credentials secure, and using the website lawfully. Accounts may use email/password sign-in or Google Sign-In."
+          ]
+        },
+        {
+          "heading": "Intellectual Property & Liability",
+          "paragraphs": [
+            "All product designs, studio photography, copy, logos, and code on this website belong to Print Shipping / VAROM unless otherwise attributed. You may not copy, resell, or redistribute our content or designs without written permission. To the extent permitted by Indian law, our liability for any order is limited to the amount paid for that order."
+          ]
+        },
+        {
+          "heading": "Governing Law & Contact",
+          "paragraphs": [
+            "These terms are governed by the laws of India. Questions regarding these terms can be sent to print.shipping@varoms.com."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "privacy-policy",
+      "path": "/privacy-policy",
+      "navLabel": "Privacy Policy",
+      "title": "Privacy Policy",
+      "description": "How Print Shipping collects, uses, secures, and deletes customer account, order, and payment metadata.",
+      "lead": "Print Shipping (a VAROM initiative) collects only the information needed to operate accounts, print and deliver your orders, respond to quotes, and keep checkout secure.",
+      "facts": [
+        { "label": "Data Controller", "value": "Print Shipping (A VAROM initiative)" },
+        { "label": "Privacy Contact", "value": "print.shipping@varoms.com" },
+        { "label": "Payment Handling", "value": "Razorpay (we never store card/UPI secrets)" },
+        { "label": "Infrastructure", "value": "Cloudflare Pages & D1 Database" }
+      ],
+      "sections": [
+        {
+          "heading": "Information We Collect",
+          "bullets": [
+            "Account details: name, email address, optional phone number, and salted PBKDF2-SHA256 password hash (or Google account identifier and avatar if you choose Google Sign-In)",
+            "Order and delivery details: recipient name, shipping address, 6-digit PIN code, phone number, items ordered, order notes, and fulfillment status",
+            "Quote and newsletter details: custom print specifications and email addresses submitted voluntarily",
+            "Payment references: Razorpay order ID, payment ID, and verification status (we do not store full card numbers, CVVs, or UPI PINs)"
+          ]
+        },
+        {
+          "heading": "How We Use Your Information",
+          "bullets": [
+            "Create and secure your account session using HttpOnly cookies",
+            "Verify online payments, fulfill orders, arrange pan-India delivery, and handle refunds or replacements",
+            "Respond to custom print quotes and support emails",
+            "Send occasional studio edition updates only when you subscribe to the newsletter"
+          ]
+        },
+        {
+          "heading": "Third-Party Services",
+          "paragraphs": [
+            "We share only the minimum data needed with trusted infrastructure providers that help run the store:"
+          ],
+          "bullets": [
+            "Cloudflare (hosting, security, and D1 database storage)",
+            "Razorpay (online payment processing for UPI, cards, and netbanking)",
+            "Google OAuth (optional sign-in when you choose Continue with Google)",
+            "EmailJS (delivering custom quote submissions to print.shipping@varoms.com)"
+          ]
+        },
+        {
+          "heading": "Cookies & Data Retention",
+          "paragraphs": [
+            "We use essential cookies to keep you signed in and protect sign-in flows against cross-site request forgery. Guest shopping bags are stored locally in your browser until you sign in or clear your browser data. Order records are retained as needed for customer support, warranty, and accounting obligations."
+          ]
+        },
+        {
+          "heading": "Your Rights & Data Deletion",
+          "paragraphs": [
+            "You may request access to, correction of, or deletion of your account and personal information by emailing print.shipping@varoms.com from your registered email address."
+          ]
+        }
+      ]
+    }
+  ]
+}

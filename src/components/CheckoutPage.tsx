@@ -13,6 +13,7 @@ interface CheckoutPageProps {
   onSetPromo: (promo: { code: string; discountInr: number; description: string } | null) => void;
   onBackToBag: () => void;
   onContinueShopping: () => void;
+  onNavigate: (path: string) => void;
   onOpenAccount: (tab?: 'orders') => void;
   onOrderPlaced: (order: Order) => void;
 }
@@ -48,6 +49,7 @@ export function CheckoutPage({
   onSetPromo,
   onBackToBag,
   onContinueShopping,
+  onNavigate,
   onOpenAccount,
   onOrderPlaced,
 }: CheckoutPageProps) {
@@ -837,6 +839,43 @@ export function CheckoutPage({
                   Sign in on the left to unlock order placement.
                 </p>
               )}
+
+              <p className="mt-4 text-[12px] leading-[1.55] text-[#5c5c5c]">
+                By placing an order, you agree to our{' '}
+                <a
+                  href="/terms"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigate('/terms');
+                  }}
+                  className="text-[#111111] underline underline-offset-2 hover:opacity-70"
+                >
+                  Terms
+                </a>
+                ,{' '}
+                <a
+                  href="/refund-policy"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigate('/refund-policy');
+                  }}
+                  className="text-[#111111] underline underline-offset-2 hover:opacity-70"
+                >
+                  Refund Policy
+                </a>
+                , and{' '}
+                <a
+                  href="/shipping-policy"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigate('/shipping-policy');
+                  }}
+                  className="text-[#111111] underline underline-offset-2 hover:opacity-70"
+                >
+                  Shipping Policy
+                </a>
+                .
+              </p>
             </div>
           </aside>
         </form>

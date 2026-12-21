@@ -8,12 +8,14 @@ import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { HeroEcho } from './components/HeroEcho';
 import { PhilosophySection } from './components/PhilosophySection';
+import { PolicyPage } from './components/PolicyPage';
 import { ProductModal } from './components/ProductModal';
 import { ProductPage } from './components/ProductPage';
 import { ServicesSection } from './components/ServicesSection';
 import { ShopCatalog } from './components/ShopCatalog';
 import { ShowcaseGrid } from './components/ShowcaseGrid';
 import { Toast } from './components/Toast';
+import { findPolicyByPath } from './data/policies';
 import type { CartItem, Order, Product, User } from './types';
 
 const GUEST_BAG_KEY = 'print_shipping_bag_v1';
@@ -205,20 +207,25 @@ export function App() {
     setSelectedProduct(null);
   }, []);
 
+  const normalizedRoute = route.replace(/\/+$/, '') || '/';
+  const activePolicy = findPolicyByPath(normalizedRoute);
+
   useEffect(() => {
-    if (route === '/cart') {
+    if (activePolicy) {
+      document.title = `${activePolicy.title} | Print Shipping`;
+    } else if (normalizedRoute === '/cart') {
       document.title = 'Your Bag | Print Shipping';
-    } else if (route === '/checkout') {
+    } else if (normalizedRoute === '/checkout') {
       document.title = 'Checkout | Print Shipping';
-    } else if (route === '/shop') {
+    } else if (normalizedRoute === '/shop') {
       document.title = 'Shop Editions | Print Shipping';
-    } else if (route.startsWith('/products/')) {
-      const prod = products.find((p) => `/products/${p.slug}` === route);
+    } else if (normalizedRoute.startsWith('/products/')) {
+      const prod = products.find((p) => `/products/${p.slug}` === normalizedRoute);
       document.title = prod ? `${prod.name} | Print Shipping` : 'Print Shipping | A VAROM Initiative';
     } else {
       document.title = 'Print Shipping | A VAROM Initiative';
     }
-  }, [route, products]);
+  }, [activePolicy, normalizedRoute, products]);
 
   const jumpTo = useCallback((id: string) => {
     if (id === 'top') {
@@ -339,7 +346,9 @@ export function App() {
         onJumpTo={jumpTo}
       />
 
-      {route === '/cart' ? (
+      {activePolicy ? (
+        <PolicyPage policy={activePolicy} onNavigate={navigate} />
+      ) : normalizedRoute === '/cart' ? (
         <CartPage
           items={bag}
           products={products}
@@ -351,7 +360,7 @@ export function App() {
           onContinueShopping={() => navigate('/shop')}
           onCheckout={handleProceedToCheckout}
         />
-      ) : route === '/checkout' ? (
+      ) : normalizedRoute === '/checkout' ? (
         <CheckoutPage
           user={user}
           googleEnabled={googleEnabled}
@@ -360,18 +369,19 @@ export function App() {
           onSetPromo={setPromo}
           onBackToBag={() => navigate('/cart')}
           onContinueShopping={() => navigate('/shop')}
+          onNavigate={navigate}
           onOpenAccount={() => {
             if (!user) setPendingCheckout(true);
             setAccountOpen(true);
           }}
           onOrderPlaced={handleOrderPlaced}
         />
-      ) : route === '/shop' ? <ShopCatalog
+      ) : normalizedRoute === '/shop' ? <ShopCatalog
         products={products} loading={loadingProducts} error={productsError} wishlistIds={wishlistIds}
         onSelect={openProduct} onQuickAdd={(p, variant) => handleAddToBag(p, variant, 1)}
         onToggleWishlist={handleToggleWishlist} onRetry={loadProducts} mode="all"
-      /> : route.startsWith('/products/') ? (() => {
-        const product = products.find((item) => `/products/${item.slug}` === route);
+      /> : normalizedRoute.startsWith('/products/') ? (() => {
+        const product = products.find((item) => `/products/${item.slug}` === normalizedRoute);
         return product ? <ProductPage product={product} saved={wishlistIds.has(product.id)} onBack={() => navigate('/shop')} onAdd={handleAddToBag} onWishlist={handleToggleWishlist} /> : <main className="mx-auto max-w-[1380px] px-5 py-32 text-center"><h1 className="font-display text-4xl font-bold">{loadingProducts ? 'Loading edition…' : 'Edition not found'}</h1><button onClick={() => navigate('/shop')} className="mt-6 underline underline-offset-4">Return to the shop</button></main>;
       })() : <main>
         <HeroEcho
@@ -415,6 +425,7 @@ export function App() {
 
       <Footer
         onJumpTo={jumpTo}
+        onNavigate={navigate}
         onOpenAccount={() => setAccountOpen(true)}
         onOpenBag={() => navigate('/cart')}
       />
