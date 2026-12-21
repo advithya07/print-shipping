@@ -4,8 +4,8 @@ pages_build_output_dir = "dist"
 
 [vars]
 EMAILJS_SERVICE_ID = "service_sp1ialp"
-EMAILJS_TEMPLATE_ID = "template_vysyiu1"
-EMAILJS_PUBLIC_KEY = "TtEAZhbk_Ek0nhRD"
+EMAILJS_TEMPLATE_ID = "template_vvsyiul"
+EMAILJS_PUBLIC_KEY = "TtEAZhbkd_Ek0nhRD"
 
 [[d1_databases]]
 binding = "DB"
