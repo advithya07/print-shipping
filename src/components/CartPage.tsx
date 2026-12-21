@@ -83,7 +83,7 @@ export function CartPage({
             <button
               type="button"
               onClick={onCheckout}
-              className="cursor-pointer text-[#666666] transition-colors hover:text-[#111111]"
+              className="cursor-pointer uppercase text-[#666666] transition-colors hover:text-[#111111]"
             >
               Checkout
             </button>
