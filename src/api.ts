@@ -92,6 +92,50 @@ export const api = {
       body: JSON.stringify({ code, subtotalInr }),
     }),
 
+  getPaymentConfig: () =>
+    request<{ razorpayEnabled: boolean; keyId: string | null; mode: 'live' | 'test' | null }>(
+      '/api/payments/config'
+    ),
+
+  createRazorpayOrder: (payload: {
+    items: { productId: string; variant: string; quantity: number }[];
+    paymentMethod: 'upi' | 'card';
+    promoCode?: string | null;
+    notes?: string;
+    address: {
+      recipientName: string;
+      phone: string;
+      line1: string;
+      line2?: string;
+      city: string;
+      state: string;
+      pincode: string;
+    };
+  }) =>
+    request<{
+      order: Order;
+      razorpay: {
+        keyId: string;
+        orderId: string;
+        amount: number;
+        currency: string;
+        name: string;
+        description: string;
+        prefill: { name: string; email: string; contact: string };
+      };
+    }>('/api/payments/razorpay/order', { method: 'POST', body: JSON.stringify(payload) }),
+
+  verifyRazorpayPayment: (payload: {
+    orderId: string;
+    razorpayOrderId: string;
+    razorpayPaymentId: string;
+    razorpaySignature: string;
+  }) =>
+    request<{ ok: boolean; order: Order }>('/api/payments/razorpay/verify', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
   getOrders: () => request<{ orders: Order[] }>('/api/orders'),
 
   placeOrder: (payload: {

@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Check, ShoppingBag } from 'lucide-react';
 import { api } from '../api';
 import type { Address, CartItem, Order, User } from '../types';
 import { calculateShipping, formatInr } from '../utils/format';
+import { loadRazorpayScript } from '../utils/razorpay';
 
 interface CheckoutPageProps {
   user: User | null;
@@ -62,6 +63,9 @@ export function CheckoutPage({
   const [saveAddress, setSaveAddress] = useState(true);
 
   const [paymentMethod, setPaymentMethod] = useState<'upi' | 'card' | 'cod'>('upi');
+  const [razorpayEnabled, setRazorpayEnabled] = useState(false);
+  const [razorpayMode, setRazorpayMode] = useState<'live' | 'test' | null>(null);
+  const [configLoaded, setConfigLoaded] = useState(false);
   const [notes, setNotes] = useState('');
   const [promoInput, setPromoInput] = useState(promo?.code || '');
   const [promoError, setPromoError] = useState<string | null>(null);
@@ -70,6 +74,7 @@ export function CheckoutPage({
   const [googleBusy, setGoogleBusy] = useState(false);
   const [authNote, setAuthNote] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [statusNote, setStatusNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState<{
     order: Order;
@@ -80,6 +85,21 @@ export function CheckoutPage({
   useEffect(() => {
     setPromoInput(promo?.code || '');
   }, [promo?.code]);
+
+  useEffect(() => {
+    api
+      .getPaymentConfig()
+      .then((cfg) => {
+        setRazorpayEnabled(Boolean(cfg.razorpayEnabled));
+        setRazorpayMode(cfg.mode);
+      })
+      .catch(() => {
+        setRazorpayEnabled(false);
+      })
+      .finally(() => {
+        setConfigLoaded(true);
+      });
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -135,6 +155,7 @@ export function CheckoutPage({
     e.preventDefault();
     if (!user) return;
     setError(null);
+    setStatusNote(null);
     setSubmitting(true);
     try {
       const saved = addresses.find((a) => a.id === selectedAddressId);
@@ -158,33 +179,119 @@ export function CheckoutPage({
             pincode,
           };
 
+      const persistNewAddress = () => {
+        if (!saved && saveAddress) {
+          api
+            .addAddress({
+              label: 'Home',
+              recipientName: address.recipientName,
+              phone: address.phone,
+              line1: address.line1,
+              line2: address.line2 || '',
+              city: address.city,
+              state: address.state,
+              pincode: address.pincode,
+              isDefault: addresses.length === 0,
+            })
+            .catch(() => {});
+        }
+      };
+
+      const addressSummary = `${address.recipientName}, ${address.line1}${
+        address.line2 ? `, ${address.line2}` : ''
+      }, ${address.city}, ${address.state} ${address.pincode}`;
+
+      const itemPayload = items.map((i) => ({
+        productId: i.productId,
+        variant: i.variant,
+        quantity: i.quantity,
+      }));
+
+      // Use Razorpay Standard Checkout for prepaid methods when configured
+      if (paymentMethod !== 'cod' && razorpayEnabled) {
+        const scriptReady = await loadRazorpayScript();
+        if (!scriptReady || !window.Razorpay) {
+          setError('Could not load Razorpay Checkout. Check your connection or choose Cash on Delivery.');
+          setSubmitting(false);
+          return;
+        }
+
+        const initiated = await api.createRazorpayOrder({
+          items: itemPayload,
+          paymentMethod,
+          promoCode: promo?.code || null,
+          notes,
+          address,
+        });
+
+        persistNewAddress();
+
+        await new Promise<void>((resolve) => {
+          const rzp = new window.Razorpay!({
+            key: initiated.razorpay.keyId,
+            amount: initiated.razorpay.amount,
+            currency: initiated.razorpay.currency,
+            name: initiated.razorpay.name,
+            description: initiated.razorpay.description,
+            order_id: initiated.razorpay.orderId,
+            prefill: initiated.razorpay.prefill,
+            theme: { color: '#111111' },
+            modal: {
+              ondismiss: () => {
+                setStatusNote('Payment cancelled. Your bag is unchanged so you can retry or choose Cash on Delivery.');
+                setSubmitting(false);
+                resolve();
+              },
+            },
+            handler: async (response) => {
+              try {
+                setStatusNote('Verifying payment with Razorpay...');
+                const verified = await api.verifyRazorpayPayment({
+                  orderId: initiated.order.id,
+                  razorpayOrderId: response.razorpay_order_id,
+                  razorpayPaymentId: response.razorpay_payment_id,
+                  razorpaySignature: response.razorpay_signature,
+                });
+                setConfirmed({ order: verified.order, addressSummary, itemCount });
+                onOrderPlaced(verified.order);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              } catch (verifyErr) {
+                setError(
+                  verifyErr instanceof Error
+                    ? verifyErr.message
+                    : 'Payment verification failed. Contact studio support with your payment ID.'
+                );
+              } finally {
+                setStatusNote(null);
+                setSubmitting(false);
+                resolve();
+              }
+            },
+          });
+
+          rzp.on('payment.failed', (failure) => {
+            setError(
+              failure.error?.description ||
+                'Payment did not go through. Your bag is unchanged; try again or pick Cash on Delivery.'
+            );
+            setSubmitting(false);
+            resolve();
+          });
+
+          rzp.open();
+        });
+        return;
+      }
+
       const res = await api.placeOrder({
-        items: items.map((i) => ({ productId: i.productId, variant: i.variant, quantity: i.quantity })),
+        items: itemPayload,
         paymentMethod,
         promoCode: promo?.code || null,
         notes,
         address,
       });
 
-      if (!saved && saveAddress) {
-        api
-          .addAddress({
-            label: 'Home',
-            recipientName: address.recipientName,
-            phone: address.phone,
-            line1: address.line1,
-            line2: address.line2 || '',
-            city: address.city,
-            state: address.state,
-            pincode: address.pincode,
-            isDefault: addresses.length === 0,
-          })
-          .catch(() => {});
-      }
-
-      const addressSummary = `${address.recipientName}, ${address.line1}${
-        address.line2 ? `, ${address.line2}` : ''
-      }, ${address.city}, ${address.state} ${address.pincode}`;
+      persistNewAddress();
 
       setConfirmed({ order: res.order, addressSummary, itemCount });
       onOrderPlaced(res.order);
@@ -212,7 +319,11 @@ export function CheckoutPage({
           <p className="mx-auto mt-3 max-w-[48ch] text-[15px] leading-[1.65] text-[#4e4e4e]">
             {confirmed.order.paymentMethod === 'cod'
               ? 'Your Cash on Delivery order is queued in the studio database. No online charge was made.'
-              : 'Your order is saved and marked awaiting manual UPI or prepaid confirmation. No live card charge occurred on this checkout step.'}
+              : confirmed.order.paymentStatus === 'paid'
+                ? 'Your payment was verified via Razorpay and your order is queued for studio printing.'
+                : confirmed.order.paymentStatus === 'paid_stock_review'
+                  ? 'Your Razorpay payment succeeded, and our studio will confirm your print slot shortly.'
+                  : 'Your order is saved and marked awaiting manual UPI or prepaid confirmation. No live charge occurred on this checkout step.'}
           </p>
         </div>
 
@@ -234,6 +345,14 @@ export function CheckoutPage({
                     : 'UPI Prepaid'}
               </dd>
             </div>
+            {confirmed.order.razorpayPaymentId && (
+              <div className="flex flex-wrap justify-between gap-2 border-b border-[rgba(30,30,30,0.1)] pb-4">
+                <dt className="text-[#525252]">Razorpay payment ID</dt>
+                <dd className="tabular-nums font-medium text-[#111111]">
+                  {confirmed.order.razorpayPaymentId}
+                </dd>
+              </div>
+            )}
             <div className="flex flex-col gap-1 border-b border-[rgba(30,30,30,0.1)] pb-4 sm:flex-row sm:justify-between">
               <dt className="shrink-0 text-[#525252]">Deliver to</dt>
               <dd className="text-[#111111] sm:max-w-[36ch] sm:text-right">{confirmed.addressSummary}</dd>
@@ -565,7 +684,13 @@ export function CheckoutPage({
                     ))}
                   </div>
                   <p className="mt-3 text-[12px] leading-[1.55] text-[#666666]">
-                    Online card charging is not yet wired to a live gateway. Orders are stored directly in our database as awaiting confirmation or Cash on Delivery.
+                    {paymentMethod === 'cod'
+                      ? 'Pay in cash or UPI when your order arrives. Adds Rs 35 COD handling.'
+                      : razorpayEnabled
+                        ? `Secured by Razorpay Checkout${razorpayMode === 'test' ? ' (test mode)' : ''}. Supports UPI, cards, netbanking, and wallets.`
+                        : configLoaded
+                          ? 'Razorpay online checkout is awaiting API key setup. You can still place this order for manual confirmation or choose Cash on Delivery.'
+                          : 'Checking Razorpay checkout availability...'}
                   </p>
                 </section>
 
@@ -690,6 +815,7 @@ export function CheckoutPage({
                 </div>
               </dl>
 
+              {statusNote && <p className="mt-4 text-[13px] text-[#4e4e4e]">{statusNote}</p>}
               {error && <p className="mt-4 text-[13px] font-medium text-[#991b1b]">{error}</p>}
 
               {user ? (
@@ -698,7 +824,13 @@ export function CheckoutPage({
                   disabled={submitting}
                   className="mt-6 h-12 w-full cursor-pointer rounded-full bg-[#111111] text-[14px] font-medium text-[#f2f2f2] transition-opacity hover:opacity-85 disabled:opacity-50"
                 >
-                  {submitting ? 'Placing Order...' : `Place Order · ${formatInr(totalInr)}`}
+                  {submitting
+                    ? paymentMethod !== 'cod' && razorpayEnabled
+                      ? 'Opening Razorpay...'
+                      : 'Placing Order...'
+                    : paymentMethod !== 'cod' && razorpayEnabled
+                      ? `Pay ${formatInr(totalInr)} with Razorpay`
+                      : `Place Order · ${formatInr(totalInr)}`}
                 </button>
               ) : (
                 <p className="mt-5 text-[12px] text-[#525252]">

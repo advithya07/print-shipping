@@ -1,0 +1,217 @@
+import type { Env } from './db';
+import { calculateShipping, isValidPincode } from './db';
+
+export interface OrderAddressInput {
+  recipientName?: string;
+  phone?: string;
+  line1?: string;
+  line2?: string;
+  city?: string;
+  state?: string;
+  pincode?: string;
+}
+
+export interface VerifiedOrderItem {
+  productId: string;
+  productName: string;
+  variant: string;
+  unitPriceInr: number;
+  quantity: number;
+  imageUrl: string;
+}
+
+export interface PreparedOrderTotals {
+  items: VerifiedOrderItem[];
+  subtotalInr: number;
+  appliedPromo: string | null;
+  discountInr: number;
+  shippingInr: number;
+  codFeeInr: number;
+  totalInr: number;
+  address: {
+    recipientName: string;
+    phone: string;
+    line1: string;
+    line2: string;
+    city: string;
+    state: string;
+    pincode: string;
+  };
+}
+
+export function normalizePaymentMethod(raw?: string): 'upi' | 'card' | 'cod' {
+  return raw === 'cod' || raw === 'card' ? raw : 'upi';
+}
+
+export function validateAddress(addr?: OrderAddressInput): string | null {
+  if (
+    !addr ||
+    String(addr.recipientName || '').trim().length < 2 ||
+    String(addr.phone || '').replace(/\D/g, '').length < 10 ||
+    String(addr.line1 || '').trim().length < 5 ||
+    String(addr.city || '').trim().length < 2 ||
+    String(addr.state || '').trim().length < 2 ||
+    !isValidPincode(String(addr.pincode || ''))
+  ) {
+    return 'Complete a valid Indian shipping address with a 6-digit PIN code.';
+  }
+  return null;
+}
+
+export async function prepareOrderTotals(
+  env: Env,
+  userId: string,
+  rawItems: { productId: string; variant: string; quantity: number }[],
+  paymentMethod: 'upi' | 'card' | 'cod',
+  promoCode: string | null | undefined,
+  addr: OrderAddressInput
+): Promise<{ ok: true; data: PreparedOrderTotals } | { ok: false; error: string }> {
+  if (!Array.isArray(rawItems) || rawItems.length === 0) {
+    return { ok: false, error: 'Your bag is empty.' };
+  }
+
+  const addrError = validateAddress(addr);
+  if (addrError) return { ok: false, error: addrError };
+
+  const verifiedItems: VerifiedOrderItem[] = [];
+  let subtotalInr = 0;
+
+  for (const raw of rawItems) {
+    const productId = String(raw.productId || '').trim();
+    const variant = String(raw.variant || 'Default').trim().slice(0, 40);
+    const quantity = Math.max(1, Math.min(20, Math.round(Number(raw.quantity) || 1)));
+    const product = await env.DB.prepare(
+      'SELECT id, name, price_inr, image_url, stock FROM products WHERE id = ? LIMIT 1'
+    )
+      .bind(productId)
+      .first<{ id: string; name: string; price_inr: number; image_url: string; stock: number }>();
+
+    if (!product) {
+      return { ok: false, error: 'One of the items in your bag is no longer available.' };
+    }
+    if (product.stock < quantity) {
+      return {
+        ok: false,
+        error: `${product.name} has only ${product.stock} unit(s) available right now.`,
+      };
+    }
+
+    subtotalInr += product.price_inr * quantity;
+    verifiedItems.push({
+      productId: product.id,
+      productName: product.name,
+      variant,
+      unitPriceInr: product.price_inr,
+      quantity,
+      imageUrl: product.image_url,
+    });
+  }
+
+  let appliedPromo: string | null = null;
+  let discountInr = 0;
+  const code = String(promoCode || '').trim().toUpperCase();
+  if (code) {
+    const promo = await env.DB.prepare(
+      'SELECT code, discount_type, value, min_order_inr, active, first_order_only FROM promo_codes WHERE code = ? LIMIT 1'
+    )
+      .bind(code)
+      .first<{
+        code: string;
+        discount_type: 'percent' | 'flat';
+        value: number;
+        min_order_inr: number;
+        active: number;
+        first_order_only: number;
+      }>();
+    if (promo && promo.active && subtotalInr >= promo.min_order_inr) {
+      let eligible = true;
+      if (promo.first_order_only) {
+        const prior = await env.DB.prepare(
+          "SELECT COUNT(*) AS cnt FROM orders WHERE user_id = ? AND status != 'cancelled' AND payment_status != 'pending_razorpay'"
+        )
+          .bind(userId)
+          .first<{ cnt: number }>();
+        if ((prior?.cnt ?? 0) > 0) eligible = false;
+      }
+      if (eligible) {
+        appliedPromo = promo.code;
+        discountInr =
+          promo.discount_type === 'percent'
+            ? Math.round((subtotalInr * promo.value) / 100)
+            : Math.min(subtotalInr, promo.value);
+      }
+    }
+  }
+
+  const netSubtotal = Math.max(0, subtotalInr - discountInr);
+  const { shippingInr, codFeeInr } = calculateShipping(netSubtotal, paymentMethod);
+  const totalInr = netSubtotal + shippingInr + codFeeInr;
+
+  return {
+    ok: true,
+    data: {
+      items: verifiedItems,
+      subtotalInr,
+      appliedPromo,
+      discountInr,
+      shippingInr,
+      codFeeInr,
+      totalInr,
+      address: {
+        recipientName: String(addr.recipientName || '').trim(),
+        phone: String(addr.phone || '').trim(),
+        line1: String(addr.line1 || '').trim(),
+        line2: String(addr.line2 || '').trim(),
+        city: String(addr.city || '').trim(),
+        state: String(addr.state || '').trim(),
+        pincode: String(addr.pincode || '').trim(),
+      },
+    },
+  };
+}
+
+export async function hmacSha256Hex(secret: string, message: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, encoder.encode(message));
+  return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export function timingSafeEqualHex(a: string, b: string): boolean {
+  if (!a || !b || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+export async function decrementStockAtomically(
+  env: Env,
+  items: { productId: string; productName: string; quantity: number }[]
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const decremented: { productId: string; quantity: number }[] = [];
+  for (const item of items) {
+    const res = await env.DB.prepare(
+      'UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?'
+    )
+      .bind(item.quantity, item.productId, item.quantity)
+      .run();
+    if ((res.meta?.changes ?? 0) === 0) {
+      for (const prev of decremented) {
+        await env.DB.prepare('UPDATE products SET stock = stock + ? WHERE id = ?')
+          .bind(prev.quantity, prev.productId)
+          .run();
+      }
+      return { ok: false, error: `${item.productName} just sold out. Adjust your bag and try again.` };
+    }
+    decremented.push({ productId: item.productId, quantity: item.quantity });
+  }
+  return { ok: true };
+}

@@ -89,6 +89,8 @@ export interface Order {
   status: 'placed' | 'printing' | 'packed' | 'shipped' | 'delivered' | 'cancelled';
   paymentMethod: 'upi' | 'card' | 'cod';
   paymentStatus: string;
+  razorpayOrderId?: string | null;
+  razorpayPaymentId?: string | null;
   subtotalInr: number;
   discountInr: number;
   shippingInr: number;
