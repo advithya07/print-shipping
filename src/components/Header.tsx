@@ -37,10 +37,10 @@ export function Header({ user, bagCount, onOpenBag, onOpenAccount, onJumpTo }: H
     >
       <div className="mx-auto flex h-full max-w-[1380px] items-center justify-between px-4 sm:px-8 lg:px-12">
         <a
-          href="#top"
+          href="/"
           onClick={(e) => {
             e.preventDefault();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            onJumpTo('top');
           }}
           className="flex shrink-0 items-center gap-2 sm:gap-2.5 text-[#111111] transition-opacity duration-150 hover:opacity-70"
         >

@@ -1,0 +1,714 @@
+import { useEffect, useState } from 'react';
+import { ArrowLeft, ArrowRight, Check, ShoppingBag } from 'lucide-react';
+import { api } from '../api';
+import type { Address, CartItem, Order, User } from '../types';
+import { calculateShipping, formatInr } from '../utils/format';
+
+interface CheckoutPageProps {
+  user: User | null;
+  googleEnabled?: boolean;
+  items: CartItem[];
+  promo: { code: string; discountInr: number; description: string } | null;
+  onSetPromo: (promo: { code: string; discountInr: number; description: string } | null) => void;
+  onBackToBag: () => void;
+  onContinueShopping: () => void;
+  onOpenAccount: (tab?: 'orders') => void;
+  onOrderPlaced: (order: Order) => void;
+}
+
+function GoogleMark() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+      />
+    </svg>
+  );
+}
+
+export function CheckoutPage({
+  user,
+  googleEnabled = true,
+  items,
+  promo,
+  onSetPromo,
+  onBackToBag,
+  onContinueShopping,
+  onOpenAccount,
+  onOrderPlaced,
+}: CheckoutPageProps) {
+  const [addresses, setAddresses] = useState<Address[]>([]);
+  const [selectedAddressId, setSelectedAddressId] = useState<string>('new');
+  const [recipientName, setRecipientName] = useState(user?.name || '');
+  const [phone, setPhone] = useState(user?.phone || '');
+  const [line1, setLine1] = useState('');
+  const [line2, setLine2] = useState('');
+  const [city, setCity] = useState('');
+  const [stateName, setStateName] = useState('');
+  const [pincode, setPincode] = useState('');
+  const [saveAddress, setSaveAddress] = useState(true);
+
+  const [paymentMethod, setPaymentMethod] = useState<'upi' | 'card' | 'cod'>('upi');
+  const [notes, setNotes] = useState('');
+  const [promoInput, setPromoInput] = useState(promo?.code || '');
+  const [promoError, setPromoError] = useState<string | null>(null);
+  const [checkingPromo, setCheckingPromo] = useState(false);
+
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const [authNote, setAuthNote] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmed, setConfirmed] = useState<{
+    order: Order;
+    addressSummary: string;
+    itemCount: number;
+  } | null>(null);
+
+  useEffect(() => {
+    setPromoInput(promo?.code || '');
+  }, [promo?.code]);
+
+  useEffect(() => {
+    if (!user) return;
+    setRecipientName((prev) => prev || user.name);
+    setPhone((prev) => prev || user.phone || '');
+    api
+      .getAddresses()
+      .then((res) => {
+        setAddresses(res.addresses);
+        if (res.addresses.length > 0) setSelectedAddressId(res.addresses[0].id);
+      })
+      .catch(() => {});
+  }, [user]);
+
+  const itemCount = items.reduce((sum, i) => sum + i.quantity, 0);
+  const subtotal = items.reduce((sum, i) => sum + i.product.priceInr * i.quantity, 0);
+  const discount = promo ? Math.min(subtotal, promo.discountInr) : 0;
+  const netSubtotal = Math.max(0, subtotal - discount);
+  const { shippingInr, codFeeInr } = calculateShipping(netSubtotal, paymentMethod);
+  const totalInr = netSubtotal + shippingInr + codFeeInr;
+
+  const handleGoogleSignIn = () => {
+    setAuthNote(null);
+    if (!googleEnabled) {
+      setAuthNote('Google Sign-In is not configured yet. Sign in with email instead.');
+      return;
+    }
+    setGoogleBusy(true);
+    try {
+      sessionStorage.setItem('ps_pending_checkout', '1');
+    } catch {
+      // Ignore storage errors
+    }
+    window.location.assign('/api/auth/google/start?returnTo=%2Fcheckout');
+  };
+
+  const handleApplyPromo = async () => {
+    if (!promoInput.trim()) return;
+    setPromoError(null);
+    setCheckingPromo(true);
+    try {
+      const res = await api.validatePromo(promoInput, subtotal);
+      onSetPromo(res.promo);
+    } catch (err) {
+      setPromoError(err instanceof Error ? err.message : 'Invalid code.');
+      onSetPromo(null);
+    } finally {
+      setCheckingPromo(false);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    setError(null);
+    setSubmitting(true);
+    try {
+      const saved = addresses.find((a) => a.id === selectedAddressId);
+      const address = saved
+        ? {
+            recipientName: saved.recipientName,
+            phone: saved.phone,
+            line1: saved.line1,
+            line2: saved.line2,
+            city: saved.city,
+            state: saved.state,
+            pincode: saved.pincode,
+          }
+        : {
+            recipientName,
+            phone,
+            line1,
+            line2,
+            city,
+            state: stateName,
+            pincode,
+          };
+
+      const res = await api.placeOrder({
+        items: items.map((i) => ({ productId: i.productId, variant: i.variant, quantity: i.quantity })),
+        paymentMethod,
+        promoCode: promo?.code || null,
+        notes,
+        address,
+      });
+
+      if (!saved && saveAddress) {
+        api
+          .addAddress({
+            label: 'Home',
+            recipientName: address.recipientName,
+            phone: address.phone,
+            line1: address.line1,
+            line2: address.line2 || '',
+            city: address.city,
+            state: address.state,
+            pincode: address.pincode,
+            isDefault: addresses.length === 0,
+          })
+          .catch(() => {});
+      }
+
+      const addressSummary = `${address.recipientName}, ${address.line1}${
+        address.line2 ? `, ${address.line2}` : ''
+      }, ${address.city}, ${address.state} ${address.pincode}`;
+
+      setConfirmed({ order: res.order, addressSummary, itemCount });
+      onOrderPlaced(res.order);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not place order.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (confirmed) {
+    return (
+      <main className="mx-auto min-h-[70vh] max-w-[720px] px-5 pb-28 pt-16 sm:px-8 sm:pt-24">
+        <div className="text-center">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#111111] text-[#f2f2f2]">
+            <Check className="h-8 w-8" />
+          </div>
+          <h1 className="mt-7 font-display text-[clamp(2.2rem,5vw,3.6rem)] font-bold leading-[0.96] tracking-[-0.03em] text-[#111111]">
+            Order Received
+          </h1>
+          <p className="mt-3 tabular-nums text-[16px] font-medium text-[#111111]">
+            Reference: {confirmed.order.orderCode}
+          </p>
+          <p className="mx-auto mt-3 max-w-[48ch] text-[15px] leading-[1.65] text-[#4e4e4e]">
+            {confirmed.order.paymentMethod === 'cod'
+              ? 'Your Cash on Delivery order is queued in the studio database. No online charge was made.'
+              : 'Your order is saved and marked awaiting manual UPI or prepaid confirmation. No live card charge occurred on this checkout step.'}
+          </p>
+        </div>
+
+        <div className="mt-10 rounded-[14px] border border-[rgba(30,30,30,0.12)] bg-white p-6 sm:p-8">
+          <dl className="space-y-4 text-[14px]">
+            <div className="flex flex-wrap justify-between gap-2 border-b border-[rgba(30,30,30,0.1)] pb-4">
+              <dt className="text-[#525252]">Items</dt>
+              <dd className="tabular-nums font-medium text-[#111111]">
+                {confirmed.itemCount} {confirmed.itemCount === 1 ? 'item' : 'items'}
+              </dd>
+            </div>
+            <div className="flex flex-wrap justify-between gap-2 border-b border-[rgba(30,30,30,0.1)] pb-4">
+              <dt className="text-[#525252]">Payment method</dt>
+              <dd className="font-medium uppercase text-[#111111]">
+                {confirmed.order.paymentMethod === 'cod'
+                  ? 'Cash on Delivery'
+                  : confirmed.order.paymentMethod === 'card'
+                    ? 'Card / Netbanking'
+                    : 'UPI Prepaid'}
+              </dd>
+            </div>
+            <div className="flex flex-col gap-1 border-b border-[rgba(30,30,30,0.1)] pb-4 sm:flex-row sm:justify-between">
+              <dt className="shrink-0 text-[#525252]">Deliver to</dt>
+              <dd className="text-[#111111] sm:max-w-[36ch] sm:text-right">{confirmed.addressSummary}</dd>
+            </div>
+            <div className="flex justify-between pt-1 text-[18px] font-bold text-[#111111]">
+              <dt>Order Total</dt>
+              <dd className="tabular-nums">{formatInr(confirmed.order.totalInr)}</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => onOpenAccount('orders')}
+            className="inline-flex h-12 cursor-pointer items-center justify-center rounded-full bg-[#111111] px-8 text-[14px] font-medium text-[#f2f2f2] transition-opacity hover:opacity-85"
+          >
+            Track in Account
+          </button>
+          <button
+            type="button"
+            onClick={onContinueShopping}
+            className="inline-flex h-12 cursor-pointer items-center justify-center rounded-full border border-[#111111] px-8 text-[14px] font-medium text-[#111111] transition-colors hover:bg-[#111111] hover:text-[#f2f2f2]"
+          >
+            Back to Store
+          </button>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="mx-auto min-h-[70vh] max-w-[1380px] px-5 pb-24 pt-10 sm:px-8 sm:pt-12 lg:px-12 lg:pb-32">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <button
+          type="button"
+          onClick={onBackToBag}
+          className="inline-flex cursor-pointer items-center gap-2 text-[12px] font-medium uppercase tracking-[0.08em] text-[#525252] transition-colors hover:text-[#111111]"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>Back to bag</span>
+        </button>
+
+        {items.length > 0 && (
+          <nav aria-label="Order steps" className="flex items-center gap-3 text-[12px] uppercase tracking-[0.08em]">
+            <button
+              type="button"
+              onClick={onBackToBag}
+              className="cursor-pointer text-[#666666] transition-colors hover:text-[#111111]"
+            >
+              Bag
+            </button>
+            <span className="text-[#8a8a8a]" aria-hidden="true">/</span>
+            <span className="font-bold text-[#111111]">Checkout</span>
+          </nav>
+        )}
+      </div>
+
+      <div className="mt-8 flex flex-wrap items-baseline justify-between gap-3 border-b border-[rgba(30,30,30,0.12)] pb-6">
+        <h1 className="font-display text-[clamp(2.4rem,5vw,4.2rem)] font-bold leading-[0.94] tracking-[-0.03em] text-[#111111]">
+          Checkout
+        </h1>
+        {user && (
+          <span className="text-[14px] text-[#525252]">
+            Signed in as <strong className="font-medium text-[#111111]">{user.email}</strong>
+          </span>
+        )}
+      </div>
+
+      {items.length === 0 ? (
+        <section className="py-20 text-center">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[rgba(30,30,30,0.14)] bg-white text-[#111111]">
+            <ShoppingBag className="h-6 w-6 stroke-[1.5]" />
+          </div>
+          <h2 className="mt-6 font-display text-[28px] font-bold tracking-[-0.02em] text-[#111111]">
+            Nothing to check out yet
+          </h2>
+          <p className="mx-auto mt-2.5 max-w-[40ch] text-[15px] text-[#525252]">
+            Add a studio edition to your bag before proceeding to checkout.
+          </p>
+          <button
+            type="button"
+            onClick={onContinueShopping}
+            className="mt-7 inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#111111] px-8 text-[14px] font-medium text-[#f2f2f2] transition-opacity hover:opacity-85"
+          >
+            <span>Browse Editions</span>
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        </section>
+      ) : (
+        <form
+          onSubmit={handleSubmit}
+          className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start lg:gap-14"
+        >
+          <div className="space-y-10 lg:col-span-7">
+            {!user ? (
+              <section className="rounded-[14px] border border-[rgba(30,30,30,0.12)] bg-white p-6 sm:p-8">
+                <h2 className="font-display text-[24px] font-bold tracking-[-0.02em] text-[#111111]">
+                  Sign in to complete your order
+                </h2>
+                <p className="mt-2 max-w-[52ch] text-[14px] leading-[1.6] text-[#525252]">
+                  Your bag stays saved and merges automatically into your account so you can track print progress and reuse delivery addresses.
+                </p>
+
+                <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={handleGoogleSignIn}
+                    disabled={googleBusy}
+                    className="flex h-12 flex-1 cursor-pointer items-center justify-center gap-3 rounded-full border border-[rgba(30,30,30,0.22)] bg-white px-5 text-[14px] font-medium text-[#111111] transition-colors hover:border-[#111111] hover:bg-[#fafafa] disabled:opacity-55"
+                  >
+                    <GoogleMark />
+                    <span>{googleBusy ? 'Connecting to Google...' : 'Continue with Google'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onOpenAccount()}
+                    className="flex h-12 flex-1 cursor-pointer items-center justify-center rounded-full bg-[#111111] px-5 text-[14px] font-medium text-[#f2f2f2] transition-opacity hover:opacity-85"
+                  >
+                    Sign in with Email
+                  </button>
+                </div>
+
+                {authNote && <p className="mt-3 text-[13px] text-[#991b1b]">{authNote}</p>}
+              </section>
+            ) : (
+              <>
+                <section aria-labelledby="checkout-address-heading">
+                  <h2
+                    id="checkout-address-heading"
+                    className="font-display text-[22px] font-bold tracking-[-0.02em] text-[#111111]"
+                  >
+                    Shipping Address
+                  </h2>
+
+                  {addresses.length > 0 && (
+                    <div className="mt-4 space-y-2.5">
+                      {addresses.map((a) => (
+                        <label
+                          key={a.id}
+                          className={`flex cursor-pointer items-start gap-3 rounded-[12px] border p-4 text-[14px] transition-colors ${
+                            selectedAddressId === a.id
+                              ? 'border-[#111111] bg-white'
+                              : 'border-[rgba(30,30,30,0.14)] bg-transparent hover:border-[rgba(30,30,30,0.3)]'
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="addr"
+                            checked={selectedAddressId === a.id}
+                            onChange={() => setSelectedAddressId(a.id)}
+                            className="mt-1 accent-[#111111]"
+                          />
+                          <span>
+                            <strong className="text-[#111111]">{a.label}</strong> — {a.recipientName},{' '}
+                            <span className="tabular-nums">{a.phone}</span>
+                            <span className="mt-0.5 block text-[13px] text-[#525252]">
+                              {a.line1}
+                              {a.line2 ? `, ${a.line2}` : ''}, {a.city}, {a.state}{' '}
+                              <span className="tabular-nums">{a.pincode}</span>
+                            </span>
+                          </span>
+                        </label>
+                      ))}
+                      <label className="flex cursor-pointer items-center gap-2.5 pt-1 text-[13px] font-medium text-[#111111]">
+                        <input
+                          type="radio"
+                          name="addr"
+                          checked={selectedAddressId === 'new'}
+                          onChange={() => setSelectedAddressId('new')}
+                          className="accent-[#111111]"
+                        />
+                        <span>Use a new address</span>
+                      </label>
+                    </div>
+                  )}
+
+                  {selectedAddressId === 'new' && (
+                    <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <div>
+                        <label htmlFor="co-name" className="block text-[12px] font-bold uppercase tracking-[0.05em] text-[#111111]">
+                          Recipient name
+                        </label>
+                        <input
+                          id="co-name"
+                          required
+                          autoComplete="name"
+                          value={recipientName}
+                          onChange={(e) => setRecipientName(e.target.value)}
+                          placeholder="Full name"
+                          className="mt-1.5 h-11 w-full rounded-[8px] border border-[rgba(30,30,30,0.2)] bg-white px-3.5 text-[14px] text-[#111111] placeholder:text-[#767676] focus:border-[#111111] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="co-phone" className="block text-[12px] font-bold uppercase tracking-[0.05em] text-[#111111]">
+                          Mobile number
+                        </label>
+                        <input
+                          id="co-phone"
+                          required
+                          autoComplete="tel"
+                          inputMode="tel"
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          placeholder="10-digit mobile number"
+                          className="mt-1.5 h-11 w-full rounded-[8px] border border-[rgba(30,30,30,0.2)] bg-white px-3.5 tabular-nums text-[14px] text-[#111111] placeholder:text-[#767676] focus:border-[#111111] focus:outline-none"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label htmlFor="co-line1" className="block text-[12px] font-bold uppercase tracking-[0.05em] text-[#111111]">
+                          House / Flat, Street
+                        </label>
+                        <input
+                          id="co-line1"
+                          required
+                          autoComplete="address-line1"
+                          value={line1}
+                          onChange={(e) => setLine1(e.target.value)}
+                          placeholder="Flat number, building, street"
+                          className="mt-1.5 h-11 w-full rounded-[8px] border border-[rgba(30,30,30,0.2)] bg-white px-3.5 text-[14px] text-[#111111] placeholder:text-[#767676] focus:border-[#111111] focus:outline-none"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label htmlFor="co-line2" className="block text-[12px] font-bold uppercase tracking-[0.05em] text-[#111111]">
+                          Landmark / Area <span className="font-normal normal-case text-[#666666]">(optional)</span>
+                        </label>
+                        <input
+                          id="co-line2"
+                          autoComplete="address-line2"
+                          value={line2}
+                          onChange={(e) => setLine2(e.target.value)}
+                          placeholder="Nearby landmark or locality"
+                          className="mt-1.5 h-11 w-full rounded-[8px] border border-[rgba(30,30,30,0.2)] bg-white px-3.5 text-[14px] text-[#111111] placeholder:text-[#767676] focus:border-[#111111] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="co-city" className="block text-[12px] font-bold uppercase tracking-[0.05em] text-[#111111]">
+                          City
+                        </label>
+                        <input
+                          id="co-city"
+                          required
+                          autoComplete="address-level2"
+                          value={city}
+                          onChange={(e) => setCity(e.target.value)}
+                          placeholder="City"
+                          className="mt-1.5 h-11 w-full rounded-[8px] border border-[rgba(30,30,30,0.2)] bg-white px-3.5 text-[14px] text-[#111111] placeholder:text-[#767676] focus:border-[#111111] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="co-state" className="block text-[12px] font-bold uppercase tracking-[0.05em] text-[#111111]">
+                          State
+                        </label>
+                        <input
+                          id="co-state"
+                          required
+                          autoComplete="address-level1"
+                          value={stateName}
+                          onChange={(e) => setStateName(e.target.value)}
+                          placeholder="State"
+                          className="mt-1.5 h-11 w-full rounded-[8px] border border-[rgba(30,30,30,0.2)] bg-white px-3.5 text-[14px] text-[#111111] placeholder:text-[#767676] focus:border-[#111111] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="co-pin" className="block text-[12px] font-bold uppercase tracking-[0.05em] text-[#111111]">
+                          PIN code
+                        </label>
+                        <input
+                          id="co-pin"
+                          required
+                          autoComplete="postal-code"
+                          inputMode="numeric"
+                          maxLength={6}
+                          value={pincode}
+                          onChange={(e) => setPincode(e.target.value.replace(/\D/g, ''))}
+                          placeholder="6-digit PIN code"
+                          className="mt-1.5 h-11 w-full rounded-[8px] border border-[rgba(30,30,30,0.2)] bg-white px-3.5 tabular-nums text-[14px] text-[#111111] placeholder:text-[#767676] focus:border-[#111111] focus:outline-none"
+                        />
+                      </div>
+                      <label className="flex items-center gap-2.5 self-end pb-3 text-[13px] text-[#4e4e4e]">
+                        <input
+                          type="checkbox"
+                          checked={saveAddress}
+                          onChange={(e) => setSaveAddress(e.target.checked)}
+                          className="accent-[#111111]"
+                        />
+                        <span>Save address to account</span>
+                      </label>
+                    </div>
+                  )}
+                </section>
+
+                <section
+                  aria-labelledby="checkout-payment-heading"
+                  className="border-t border-[rgba(30,30,30,0.12)] pt-8"
+                >
+                  <h2
+                    id="checkout-payment-heading"
+                    className="font-display text-[22px] font-bold tracking-[-0.02em] text-[#111111]"
+                  >
+                    Payment Preference
+                  </h2>
+                  <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    {[
+                      { id: 'upi' as const, label: 'UPI Prepaid', note: '0% fee · Free ship over Rs 999' },
+                      { id: 'card' as const, label: 'Card / Netbanking', note: 'Prepaid confirmation link' },
+                      { id: 'cod' as const, label: 'Cash on Delivery', note: '+Rs 35 COD handling' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={paymentMethod === opt.id}
+                        onClick={() => setPaymentMethod(opt.id)}
+                        className={`cursor-pointer rounded-[12px] border p-4 text-left transition-colors ${
+                          paymentMethod === opt.id
+                            ? 'border-[#111111] bg-[#111111] text-[#f2f2f2]'
+                            : 'border-[rgba(30,30,30,0.16)] bg-white text-[#111111] hover:border-[#111111]'
+                        }`}
+                      >
+                        <span className="block text-[14px] font-bold">{opt.label}</span>
+                        <span
+                          className={`mt-1 block text-[12px] leading-snug ${
+                            paymentMethod === opt.id ? 'text-[#d4d4d4]' : 'text-[#525252]'
+                          }`}
+                        >
+                          {opt.note}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-3 text-[12px] leading-[1.55] text-[#666666]">
+                    Online card charging is not yet wired to a live gateway. Orders are stored directly in our database as awaiting confirmation or Cash on Delivery.
+                  </p>
+                </section>
+
+                <section className="border-t border-[rgba(30,30,30,0.12)] pt-8">
+                  <label htmlFor="co-notes" className="block text-[12px] font-bold uppercase tracking-[0.05em] text-[#111111]">
+                    Delivery note <span className="font-normal normal-case text-[#666666]">(optional)</span>
+                  </label>
+                  <textarea
+                    id="co-notes"
+                    rows={3}
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Gate instructions, gift message, or custom filament note"
+                    className="mt-2 w-full resize-y rounded-[8px] border border-[rgba(30,30,30,0.2)] bg-white px-3.5 py-2.5 text-[14px] text-[#111111] placeholder:text-[#767676] focus:border-[#111111] focus:outline-none"
+                  />
+                </section>
+              </>
+            )}
+          </div>
+
+          <aside className="lg:sticky lg:top-28 lg:col-span-5" aria-label="Order summary">
+            <div className="rounded-[14px] border border-[rgba(30,30,30,0.12)] bg-white p-6 sm:p-7">
+              <div className="flex items-baseline justify-between gap-2">
+                <h2 className="font-display text-[22px] font-bold tracking-[-0.02em] text-[#111111]">
+                  Order Summary
+                </h2>
+                <button
+                  type="button"
+                  onClick={onBackToBag}
+                  className="cursor-pointer text-[12px] font-medium text-[#525252] underline underline-offset-4 hover:text-[#111111]"
+                >
+                  Edit bag
+                </button>
+              </div>
+
+              <ul className="mt-5 divide-y divide-[rgba(30,30,30,0.1)]">
+                {items.map((item) => (
+                  <li key={`${item.productId}-${item.variant}`} className="flex items-center gap-4 py-3.5">
+                    <img
+                      src={item.product.imageUrl}
+                      alt={item.product.name}
+                      className="h-16 w-16 shrink-0 rounded-[6px] bg-[#e8e7e4] object-cover"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-display text-[15px] font-bold text-[#111111]">
+                        {item.product.name}
+                      </p>
+                      <p className="mt-0.5 text-[12px] text-[#525252]">
+                        {item.variant} · Qty <span className="tabular-nums">{item.quantity}</span>
+                      </p>
+                    </div>
+                    <span className="shrink-0 tabular-nums text-[14px] font-medium text-[#111111]">
+                      {formatInr(item.product.priceInr * item.quantity)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="mt-4 flex gap-2 border-t border-[rgba(30,30,30,0.1)] pt-5">
+                <input
+                  type="text"
+                  value={promoInput}
+                  onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                  placeholder="Promo code"
+                  aria-label="Promo code"
+                  className="h-10 min-w-0 flex-1 rounded-full border border-[rgba(30,30,30,0.2)] px-4 text-[13px] uppercase text-[#111111] placeholder:normal-case placeholder:text-[#666666] focus:border-[#111111] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={handleApplyPromo}
+                  disabled={checkingPromo || !promoInput.trim()}
+                  className="h-10 shrink-0 cursor-pointer rounded-full border border-[#111111] px-4 text-[12px] font-bold uppercase tracking-[0.04em] text-[#111111] transition-colors hover:bg-[#111111] hover:text-[#f2f2f2] disabled:opacity-40"
+                >
+                  {checkingPromo ? 'Checking' : 'Apply'}
+                </button>
+              </div>
+              {promoError && <p className="mt-2 text-[12px] text-[#991b1b]">{promoError}</p>}
+              {promo && (
+                <div className="mt-2.5 flex items-center justify-between text-[12px] text-[#111111]">
+                  <span>
+                    <strong className="uppercase">{promo.code}</strong> applied (−{formatInr(discount)})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSetPromo(null);
+                      setPromoInput('');
+                    }}
+                    className="cursor-pointer text-[#525252] underline underline-offset-2 hover:text-[#111111]"
+                  >
+                    Remove
+                  </button>
+                </div>
+              )}
+
+              <dl className="mt-5 space-y-2.5 border-t border-[rgba(30,30,30,0.1)] pt-5 text-[14px]">
+                <div className="flex justify-between">
+                  <dt className="text-[#525252]">Items ({itemCount})</dt>
+                  <dd className="tabular-nums text-[#111111]">{formatInr(subtotal)}</dd>
+                </div>
+                {discount > 0 && (
+                  <div className="flex justify-between">
+                    <dt className="text-[#525252]">Promo ({promo?.code})</dt>
+                    <dd className="tabular-nums text-[#111111]">−{formatInr(discount)}</dd>
+                  </div>
+                )}
+                <div className="flex justify-between">
+                  <dt className="text-[#525252]">Shipping</dt>
+                  <dd className="tabular-nums text-[#111111]">
+                    {shippingInr === 0 ? 'Free' : formatInr(shippingInr)}
+                  </dd>
+                </div>
+                {codFeeInr > 0 && (
+                  <div className="flex justify-between">
+                    <dt className="text-[#525252]">COD fee</dt>
+                    <dd className="tabular-nums text-[#111111]">{formatInr(codFeeInr)}</dd>
+                  </div>
+                )}
+                <div className="flex justify-between border-t border-[rgba(30,30,30,0.1)] pt-3.5 text-[18px] font-bold text-[#111111]">
+                  <dt>Order Total</dt>
+                  <dd className="tabular-nums">{formatInr(totalInr)}</dd>
+                </div>
+              </dl>
+
+              {error && <p className="mt-4 text-[13px] font-medium text-[#991b1b]">{error}</p>}
+
+              {user ? (
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="mt-6 h-12 w-full cursor-pointer rounded-full bg-[#111111] text-[14px] font-medium text-[#f2f2f2] transition-opacity hover:opacity-85 disabled:opacity-50"
+                >
+                  {submitting ? 'Placing Order...' : `Place Order · ${formatInr(totalInr)}`}
+                </button>
+              ) : (
+                <p className="mt-5 text-[12px] text-[#525252]">
+                  Sign in on the left to unlock order placement.
+                </p>
+              )}
+            </div>
+          </aside>
+        </form>
+      )}
+    </main>
+  );
+}

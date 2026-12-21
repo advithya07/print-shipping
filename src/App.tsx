@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api';
 import { AccountDrawer } from './components/AccountDrawer';
-import { BagDrawer } from './components/BagDrawer';
-import { CheckoutModal } from './components/CheckoutModal';
+import { CartPage } from './components/CartPage';
+import { CheckoutPage } from './components/CheckoutPage';
 import { CustomEstimatorSection } from './components/CustomEstimatorSection';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
@@ -65,9 +65,7 @@ export function App() {
   const [promo, setPromo] = useState<{ code: string; discountInr: number; description: string } | null>(null);
 
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [bagOpen, setBagOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
-  const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [pendingCheckout, setPendingCheckout] = useState(false);
 
   const [estimatorPreset, setEstimatorPreset] = useState<{
@@ -179,7 +177,10 @@ export function App() {
         try {
           if (sessionStorage.getItem('ps_pending_checkout') === '1') {
             sessionStorage.removeItem('ps_pending_checkout');
-            setCheckoutOpen(true);
+            if (window.location.pathname !== '/checkout') {
+              window.history.pushState({}, '', '/checkout');
+            }
+            setRoute('/checkout');
           }
         } catch {
           // Ignore storage errors
@@ -204,7 +205,27 @@ export function App() {
     setSelectedProduct(null);
   }, []);
 
+  useEffect(() => {
+    if (route === '/cart') {
+      document.title = 'Your Bag | Print Shipping';
+    } else if (route === '/checkout') {
+      document.title = 'Checkout | Print Shipping';
+    } else if (route === '/shop') {
+      document.title = 'Shop Editions | Print Shipping';
+    } else if (route.startsWith('/products/')) {
+      const prod = products.find((p) => `/products/${p.slug}` === route);
+      document.title = prod ? `${prod.name} | Print Shipping` : 'Print Shipping | A VAROM Initiative';
+    } else {
+      document.title = 'Print Shipping | A VAROM Initiative';
+    }
+  }, [route, products]);
+
   const jumpTo = useCallback((id: string) => {
+    if (id === 'top') {
+      if (route !== '/') navigate('/');
+      else window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     if (id === 'shop') { navigate('/shop'); return; }
     if (route !== '/') { navigate('/'); window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }), 60); return; }
     const el = document.getElementById(id);
@@ -287,7 +308,7 @@ export function App() {
       if (pendingCheckout) {
         setPendingCheckout(false);
         setAccountOpen(false);
-        setCheckoutOpen(true);
+        navigate('/checkout');
       }
     } else {
       showToast('Signed out.');
@@ -295,14 +316,7 @@ export function App() {
   };
 
   const handleProceedToCheckout = () => {
-    setBagOpen(false);
-    if (!user) {
-      setPendingCheckout(true);
-      setAccountOpen(true);
-      showToast('Sign in or create an account to complete checkout.');
-      return;
-    }
-    setCheckoutOpen(true);
+    navigate('/checkout');
   };
 
   const handleOrderPlaced = async (order: Order) => {
@@ -320,12 +334,39 @@ export function App() {
       <Header
         user={user}
         bagCount={bagCount}
-        onOpenBag={() => setBagOpen(true)}
+        onOpenBag={() => navigate('/cart')}
         onOpenAccount={() => setAccountOpen(true)}
         onJumpTo={jumpTo}
       />
 
-      {route === '/shop' ? <ShopCatalog
+      {route === '/cart' ? (
+        <CartPage
+          items={bag}
+          products={products}
+          promo={promo}
+          onSetPromo={setPromo}
+          onUpdateQty={handleUpdateQty}
+          onOpenProduct={openProduct}
+          onQuickAdd={(p, variant) => handleAddToBag(p, variant, 1)}
+          onContinueShopping={() => navigate('/shop')}
+          onCheckout={handleProceedToCheckout}
+        />
+      ) : route === '/checkout' ? (
+        <CheckoutPage
+          user={user}
+          googleEnabled={googleEnabled}
+          items={bag}
+          promo={promo}
+          onSetPromo={setPromo}
+          onBackToBag={() => navigate('/cart')}
+          onContinueShopping={() => navigate('/shop')}
+          onOpenAccount={() => {
+            if (!user) setPendingCheckout(true);
+            setAccountOpen(true);
+          }}
+          onOrderPlaced={handleOrderPlaced}
+        />
+      ) : route === '/shop' ? <ShopCatalog
         products={products} loading={loadingProducts} error={productsError} wishlistIds={wishlistIds}
         onSelect={openProduct} onQuickAdd={(p, variant) => handleAddToBag(p, variant, 1)}
         onToggleWishlist={handleToggleWishlist} onRetry={loadProducts} mode="all"
@@ -375,7 +416,7 @@ export function App() {
       <Footer
         onJumpTo={jumpTo}
         onOpenAccount={() => setAccountOpen(true)}
-        onOpenBag={() => setBagOpen(true)}
+        onOpenBag={() => navigate('/cart')}
       />
 
       {selectedProduct && (
@@ -393,17 +434,6 @@ export function App() {
         />
       )}
 
-      {bagOpen && (
-        <BagDrawer
-          items={bag}
-          promo={promo}
-          onSetPromo={setPromo}
-          onUpdateQty={handleUpdateQty}
-          onClose={() => setBagOpen(false)}
-          onCheckout={handleProceedToCheckout}
-        />
-      )}
-
       {accountOpen && (
         <AccountDrawer
           user={user}
@@ -417,16 +447,6 @@ export function App() {
           }}
           onAuthChange={handleAuthChange}
           onSelectProduct={(p) => setSelectedProduct(p)}
-        />
-      )}
-
-      {checkoutOpen && user && (
-        <CheckoutModal
-          user={user}
-          items={bag}
-          promo={promo}
-          onClose={() => setCheckoutOpen(false)}
-          onOrderPlaced={handleOrderPlaced}
         />
       )}
 
