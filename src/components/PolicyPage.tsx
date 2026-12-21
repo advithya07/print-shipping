@@ -67,12 +67,12 @@ export function PolicyPage({ policy, onNavigate }: PolicyPageProps) {
           </div>
         </aside>
 
-        <article className="max-w-[72ch] lg:col-span-9">
-          <h1 className="font-display text-[clamp(2.25rem,5vw,3.75rem)] font-bold leading-[1.02] tracking-[-0.03em] text-[#111111]">
+        <article className="lg:col-span-9">
+          <h1 className="max-w-[18ch] text-balance font-display text-[clamp(2.25rem,5vw,3.75rem)] font-bold leading-[1.02] tracking-[-0.03em] text-[#111111]">
             {policy.title}
           </h1>
 
-          <p className="mt-5 text-[17px] leading-[1.65] text-[#3a3a3a]">
+          <p className="mt-5 max-w-[58ch] text-pretty text-[17px] leading-[1.65] text-[#3a3a3a]">
             {policy.lead}
           </p>
 
@@ -81,7 +81,7 @@ export function PolicyPage({ policy, onNavigate }: PolicyPageProps) {
           </p>
 
           {policy.facts.length > 0 && (
-            <dl className="mt-10 grid grid-cols-1 gap-x-8 gap-y-5 border-y border-[rgba(30,30,30,0.14)] py-7 sm:grid-cols-2">
+            <dl className="mt-10 grid max-w-[680px] grid-cols-1 gap-x-8 gap-y-5 border-y border-[rgba(30,30,30,0.14)] py-7 sm:grid-cols-2">
               {policy.facts.map((fact) => (
                 <div key={fact.label}>
                   <dt className="text-[12px] font-medium uppercase tracking-[0.06em] text-[#5c5c5c]">
@@ -95,19 +95,19 @@ export function PolicyPage({ policy, onNavigate }: PolicyPageProps) {
             </dl>
           )}
 
-          <div className="mt-12 space-y-10">
+          <div className="mt-12 max-w-[620px] space-y-10">
             {policy.sections.map((section) => (
               <section key={section.heading} className="border-b border-[rgba(30,30,30,0.1)] pb-10 last:border-b-0 last:pb-0">
-                <h2 className="font-display text-[clamp(1.3rem,2.4vw,1.65rem)] font-bold tracking-[-0.02em] text-[#111111]">
+                <h2 className="text-balance font-display text-[clamp(1.3rem,2.4vw,1.65rem)] font-bold tracking-[-0.02em] text-[#111111]">
                   {section.heading}
                 </h2>
                 {section.paragraphs?.map((para, idx) => (
-                  <p key={idx} className="mt-3.5 text-[15px] leading-[1.7] text-[#3a3a3a]">
+                  <p key={idx} className="mt-3.5 text-pretty text-[15px] leading-[1.7] text-[#3a3a3a]">
                     {para}
                   </p>
                 ))}
                 {section.bullets && section.bullets.length > 0 && (
-                  <ul className="mt-4 list-disc space-y-2 pl-5 text-[15px] leading-[1.65] text-[#3a3a3a] marker:text-[#666666]">
+                  <ul className="mt-4 list-disc space-y-2 pl-5 text-pretty text-[15px] leading-[1.65] text-[#3a3a3a] marker:text-[#666666]">
                     {section.bullets.map((bullet, idx) => (
                       <li key={idx}>{bullet}</li>
                     ))}
