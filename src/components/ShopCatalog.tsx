@@ -16,7 +16,7 @@ interface ShopCatalogProps {
   onViewAll?: () => void;
 }
 
-const CATEGORIES = ['All', 'Lighting', 'Desk', 'Living'];
+const CATEGORIES = ['All', 'Lighting', 'Desk', 'Living', 'Sets'];
 
 export function ShopCatalog({
   products,
