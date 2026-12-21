@@ -1,4 +1,4 @@
--- Print Shipping Catalog Seed (12 curated editions, INR pricing grounded in unit economics)
+-- Print Shipping Catalog Seed (15 curated editions, a VAROM initiative)
 
 INSERT OR REPLACE INTO products (
   id, slug, name, category, price_inr, compare_price_inr, short_desc, description,
@@ -255,6 +255,69 @@ INSERT OR REPLACE INTO products (
   '[{"name":"Obsidian","hex":"#181818"},{"name":"Bone White","hex":"#e8e6e0"},{"name":"Ash Gray","hex":"#9e9e9b"}]',
   10,
   1,
+  null
+),
+(
+  'prod-cinch-cable-dock',
+  'cinch-cable-dock',
+  'Cinch Cable Dock (Set of 3)',
+  'Desk',
+  399,
+  null,
+  'Three chamfered desk cable anchors that keep chargers off the floor.',
+  'A compact trio of matte weighted desk anchors with precision pinch slots sized for USB-C, Lightning, and braided charging cords. Prints cleanly with just 32 g of filament and includes reusable grip pads underneath. Cables not included.',
+  '/images/cinch-cable-dock.jpg',
+  'square',
+  32,
+  1.1,
+  0.16,
+  '3.4 x 2.6 x 1.8 cm (each)',
+  'PLA+ Matte',
+  '[{"name":"Obsidian","hex":"#181818"},{"name":"Bone White","hex":"#e8e6e0"},{"name":"Slate Gray","hex":"#6d6f70"}]',
+  40,
+  0,
+  null
+),
+(
+  'prod-facet-page-weight',
+  'facet-page-weight',
+  'Facet Page Weight',
+  'Living',
+  349,
+  null,
+  'Sculpted thumb page-holder for comfortable one-handed reading.',
+  'A feather-light 24 g geometric ring and beveled wing span that keeps paperbacks and hardcovers flat without creasing spines. Slip a thumb through the faceted diamond opening to read comfortably on commutes or desks.',
+  '/images/facet-page-weight.jpg',
+  'square',
+  24,
+  0.8,
+  0.16,
+  '8.8 x 3.8 x 1.2 cm',
+  'PLA Matte',
+  '[{"name":"Chalk White","hex":"#ecebe6"},{"name":"Obsidian","hex":"#181818"},{"name":"Ash Gray","hex":"#9e9e9b"}]',
+  45,
+  0,
+  null
+),
+(
+  'prod-pinch-eyewear-stand',
+  'pinch-eyewear-stand',
+  'Pinch Eyewear Stand',
+  'Desk',
+  449,
+  null,
+  'Cantilevered nose-bridge rest for everyday frames and sunglasses.',
+  'A slim 42 g brutalist pillar with a smooth recessed bridge cradle that lifts eyeglasses safely above desk surfaces so lenses stay scratch-free. Compact footprint sits cleanly beside a lamp or laptop with a non-slip matte base pad.',
+  '/images/pinch-eyewear-stand.jpg',
+  'square',
+  42,
+  1.4,
+  0.16,
+  '7.0 x 6.2 x 12.8 cm',
+  'PLA+ Matte',
+  '[{"name":"Obsidian","hex":"#181818"},{"name":"Bone White","hex":"#e8e6e0"},{"name":"Graphite","hex":"#474747"}]',
+  36,
+  0,
   null
 );
 

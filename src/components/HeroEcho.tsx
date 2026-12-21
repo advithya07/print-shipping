@@ -45,7 +45,7 @@ export function HeroEcho({ onShop, onCustom }: HeroEchoProps) {
 
       <div className="mx-auto flex w-full max-w-[1380px] flex-wrap items-center justify-between gap-4 border-t border-[rgba(30,30,30,0.12)] pt-5 text-[13px] font-medium text-[#525252]">
         <span>Free prepaid shipping above Rs 999</span>
-        <span className="hidden sm:inline">Made to order · Ships across India</span>
+        <span className="hidden sm:inline">A VAROM initiative · Made to order across India</span>
         <span className="tabular-nums">PLA Matte · PLA+ · PETG</span>
       </div>
     </section>

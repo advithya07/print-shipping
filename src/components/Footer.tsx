@@ -41,7 +41,7 @@ export function Footer({ onJumpTo, onOpenAccount, onOpenBag }: FooterProps) {
               </span>
             </div>
             <p className="mt-4 max-w-[30ch] text-[14px] leading-[1.6] text-[#b4b4b4]">
-              Independent 3D-printing studio producing matte architectural lighting, deskware, and commissioned runs on demand across India.
+              A VAROM initiative. Independent 3D-printing studio producing matte architectural lighting, deskware, and commissioned runs on demand across India.
             </p>
           </div>
 
@@ -135,7 +135,7 @@ export function Footer({ onJumpTo, onOpenAccount, onOpenBag }: FooterProps) {
         </div>
 
         <div className="mt-16 flex flex-wrap items-center justify-between gap-4 border-t border-[rgba(255,255,255,0.08)] pt-7 text-[13px] text-[#a6a6a6]">
-          <span>© {new Date().getFullYear()} Print Shipping. All rights reserved.</span>
+          <span>© {new Date().getFullYear()} Print Shipping · A VAROM initiative. All rights reserved.</span>
           <span>Made to order · Code FIRST10 for 10% off first order</span>
         </div>
       </div>
