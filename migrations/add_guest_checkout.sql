@@ -1,5 +1,10 @@
 -- Allow guest checkout orders (nullable user_id) and store customer contact details directly on orders.
-PRAGMA defer_foreign_keys = ON;
+-- Explicitly snapshots and recreates order_items and order_events so dropping orders never cascade-deletes child rows.
+CREATE TABLE order_items_bak AS SELECT * FROM order_items;
+CREATE TABLE order_events_bak AS SELECT * FROM order_events;
+
+DROP TABLE order_items;
+DROP TABLE order_events;
 
 CREATE TABLE orders_new (
   id TEXT PRIMARY KEY,
@@ -54,3 +59,37 @@ CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
 CREATE INDEX IF NOT EXISTS idx_orders_email ON orders(customer_email);
 CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created_at DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_razorpay_order_id ON orders(razorpay_order_id) WHERE razorpay_order_id IS NOT NULL;
+
+CREATE TABLE order_items (
+  id TEXT PRIMARY KEY,
+  order_id TEXT NOT NULL,
+  product_id TEXT NOT NULL,
+  product_name TEXT NOT NULL,
+  variant TEXT NOT NULL,
+  unit_price_inr INTEGER NOT NULL,
+  quantity INTEGER NOT NULL,
+  image_url TEXT NOT NULL,
+  FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+  FOREIGN KEY (product_id) REFERENCES products(id)
+);
+
+INSERT INTO order_items (id, order_id, product_id, product_name, variant, unit_price_inr, quantity, image_url)
+SELECT id, order_id, product_id, product_name, variant, unit_price_inr, quantity, image_url
+FROM order_items_bak;
+
+DROP TABLE order_items_bak;
+
+CREATE TABLE order_events (
+  id TEXT PRIMARY KEY,
+  order_id TEXT NOT NULL,
+  status TEXT NOT NULL,
+  note TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+);
+
+INSERT INTO order_events (id, order_id, status, note, created_at)
+SELECT id, order_id, status, note, created_at
+FROM order_events_bak;
+
+DROP TABLE order_events_bak;
