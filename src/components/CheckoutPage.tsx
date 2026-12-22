@@ -55,6 +55,7 @@ export function CheckoutPage({
 }: CheckoutPageProps) {
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<string>('new');
+  const [guestEmail, setGuestEmail] = useState(user?.email || '');
   const [recipientName, setRecipientName] = useState(user?.name || '');
   const [phone, setPhone] = useState(user?.phone || '');
   const [line1, setLine1] = useState('');
@@ -63,6 +64,7 @@ export function CheckoutPage({
   const [stateName, setStateName] = useState('');
   const [pincode, setPincode] = useState('');
   const [saveAddress, setSaveAddress] = useState(true);
+  const [step, setStep] = useState<'details' | 'confirm'>('details');
 
   const [paymentMethod, setPaymentMethod] = useState<'upi' | 'card' | 'cod'>('upi');
   const [razorpayEnabled, setRazorpayEnabled] = useState(false);
@@ -80,8 +82,10 @@ export function CheckoutPage({
   const [error, setError] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState<{
     order: Order;
+    customerEmail: string;
     addressSummary: string;
     itemCount: number;
+    wasGuest: boolean;
   } | null>(null);
 
   useEffect(() => {
@@ -105,6 +109,7 @@ export function CheckoutPage({
 
   useEffect(() => {
     if (!user) return;
+    setGuestEmail((prev) => prev || user.email);
     setRecipientName((prev) => prev || user.name);
     setPhone((prev) => prev || user.phone || '');
     api
@@ -153,36 +158,90 @@ export function CheckoutPage({
     }
   };
 
+  const getActiveAddress = () => {
+    const saved = user ? addresses.find((a) => a.id === selectedAddressId) : undefined;
+    if (saved) {
+      return {
+        saved,
+        address: {
+          recipientName: saved.recipientName,
+          phone: saved.phone,
+          line1: saved.line1,
+          line2: saved.line2,
+          city: saved.city,
+          state: saved.state,
+          pincode: saved.pincode,
+        },
+      };
+    }
+    return {
+      saved: undefined,
+      address: {
+        recipientName: recipientName.trim(),
+        phone: phone.trim(),
+        line1: line1.trim(),
+        line2: line2.trim(),
+        city: city.trim(),
+        state: stateName.trim(),
+        pincode: pincode.trim(),
+      },
+    };
+  };
+
+  const activeEmail = (user?.email || guestEmail).trim().toLowerCase();
+
+  const validateDetails = (): string | null => {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(activeEmail)) {
+      return 'Enter a valid email address for your order confirmation and receipt.';
+    }
+    const { address } = getActiveAddress();
+    if (address.recipientName.length < 2) {
+      return 'Enter the recipient full name.';
+    }
+    if (address.phone.replace(/\D/g, '').length < 10) {
+      return 'Enter a valid 10-digit mobile number.';
+    }
+    if (address.line1.length < 5) {
+      return 'Enter your house/flat number and street address.';
+    }
+    if (address.city.length < 2 || address.state.length < 2) {
+      return 'Enter both city and state.';
+    }
+    if (!/^[1-9]\d{5}$/.test(address.pincode)) {
+      return 'Enter a valid 6-digit Indian PIN code.';
+    }
+    return null;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) return;
     setError(null);
     setStatusNote(null);
+
+    if (step === 'details') {
+      const validationError = validateDetails();
+      if (validationError) {
+        setError(validationError);
+        return;
+      }
+      setStep('confirm');
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+      return;
+    }
+
+    const validationError = validateDetails();
+    if (validationError) {
+      setStep('details');
+      setError(validationError);
+      return;
+    }
+
     setSubmitting(true);
     try {
-      const saved = addresses.find((a) => a.id === selectedAddressId);
-      const address = saved
-        ? {
-            recipientName: saved.recipientName,
-            phone: saved.phone,
-            line1: saved.line1,
-            line2: saved.line2,
-            city: saved.city,
-            state: saved.state,
-            pincode: saved.pincode,
-          }
-        : {
-            recipientName,
-            phone,
-            line1,
-            line2,
-            city,
-            state: stateName,
-            pincode,
-          };
+      const { saved, address } = getActiveAddress();
 
       const persistNewAddress = () => {
-        if (!saved && saveAddress) {
+        if (user && !saved && saveAddress) {
           api
             .addAddress({
               label: 'Home',
@@ -223,6 +282,7 @@ export function CheckoutPage({
           paymentMethod,
           promoCode: promo?.code || null,
           notes,
+          customerEmail: activeEmail,
           address,
         });
 
@@ -254,7 +314,13 @@ export function CheckoutPage({
                   razorpayPaymentId: response.razorpay_payment_id,
                   razorpaySignature: response.razorpay_signature,
                 });
-                setConfirmed({ order: verified.order, addressSummary, itemCount });
+                setConfirmed({
+                  order: verified.order,
+                  customerEmail: activeEmail,
+                  addressSummary,
+                  itemCount,
+                  wasGuest: !user,
+                });
                 onOrderPlaced(verified.order);
                 window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
               } catch (verifyErr) {
@@ -290,12 +356,19 @@ export function CheckoutPage({
         paymentMethod,
         promoCode: promo?.code || null,
         notes,
+        customerEmail: activeEmail,
         address,
       });
 
       persistNewAddress();
 
-      setConfirmed({ order: res.order, addressSummary, itemCount });
+      setConfirmed({
+        order: res.order,
+        customerEmail: activeEmail,
+        addressSummary,
+        itemCount,
+        wasGuest: !user,
+      });
       onOrderPlaced(res.order);
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
     } catch (err) {
@@ -332,6 +405,10 @@ export function CheckoutPage({
         <div className="mt-10 rounded-[14px] border border-[rgba(30,30,30,0.12)] bg-white p-6 sm:p-8">
           <dl className="space-y-4 text-[14px]">
             <div className="flex flex-wrap justify-between gap-2 border-b border-[rgba(30,30,30,0.1)] pb-4">
+              <dt className="text-[#525252]">Contact email</dt>
+              <dd className="break-all font-medium text-[#111111]">{confirmed.customerEmail}</dd>
+            </div>
+            <div className="flex flex-wrap justify-between gap-2 border-b border-[rgba(30,30,30,0.1)] pb-4">
               <dt className="text-[#525252]">Items</dt>
               <dd className="tabular-nums font-medium text-[#111111]">
                 {confirmed.itemCount} {confirmed.itemCount === 1 ? 'item' : 'items'}
@@ -366,18 +443,34 @@ export function CheckoutPage({
           </dl>
         </div>
 
+        {confirmed.wasGuest && (
+          <p className="mt-4 text-center text-[13px] leading-[1.55] text-[#525252]">
+            Save reference <strong className="font-medium text-[#111111]">{confirmed.order.orderCode}</strong> for order support at{' '}
+            <a href="mailto:print.shipping@varoms.com" className="text-[#111111] underline underline-offset-2">
+              print.shipping@varoms.com
+            </a>
+            .
+          </p>
+        )}
+
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-          <button
-            type="button"
-            onClick={() => onOpenAccount('orders')}
-            className="inline-flex h-12 cursor-pointer items-center justify-center rounded-full bg-[#111111] px-8 text-[14px] font-medium text-[#f2f2f2] transition-opacity hover:opacity-85"
-          >
-            Track in Account
-          </button>
+          {!confirmed.wasGuest && (
+            <button
+              type="button"
+              onClick={() => onOpenAccount('orders')}
+              className="inline-flex h-12 cursor-pointer items-center justify-center rounded-full bg-[#111111] px-8 text-[14px] font-medium text-[#f2f2f2] transition-opacity hover:opacity-85"
+            >
+              Track in Account
+            </button>
+          )}
           <button
             type="button"
             onClick={onContinueShopping}
-            className="inline-flex h-12 cursor-pointer items-center justify-center rounded-full border border-[#111111] px-8 text-[14px] font-medium text-[#111111] transition-colors hover:bg-[#111111] hover:text-[#f2f2f2]"
+            className={`inline-flex h-12 cursor-pointer items-center justify-center rounded-full px-8 text-[14px] font-medium transition-colors ${
+              confirmed.wasGuest
+                ? 'bg-[#111111] text-[#f2f2f2] hover:opacity-85'
+                : 'border border-[#111111] text-[#111111] hover:bg-[#111111] hover:text-[#f2f2f2]'
+            }`}
           >
             Back to Store
           </button>
@@ -408,7 +501,19 @@ export function CheckoutPage({
               Bag
             </button>
             <span className="text-[#8a8a8a]" aria-hidden="true">/</span>
-            <span className="font-bold text-[#111111]">Checkout</span>
+            <button
+              type="button"
+              onClick={() => setStep('details')}
+              className={`cursor-pointer uppercase transition-colors hover:text-[#111111] ${
+                step === 'details' ? 'font-bold text-[#111111]' : 'text-[#666666]'
+              }`}
+            >
+              Details
+            </button>
+            <span className="text-[#8a8a8a]" aria-hidden="true">/</span>
+            <span className={step === 'confirm' ? 'font-bold text-[#111111]' : 'text-[#666666]'}>
+              Confirm
+            </span>
           </nav>
         )}
       </div>
@@ -417,9 +522,13 @@ export function CheckoutPage({
         <h1 className="font-display text-[clamp(2.4rem,5vw,4.2rem)] font-bold leading-[0.94] tracking-[-0.03em] text-[#111111]">
           Checkout
         </h1>
-        {user && (
+        {user ? (
           <span className="text-[14px] text-[#525252]">
             Signed in as <strong className="font-medium text-[#111111]">{user.email}</strong>
+          </span>
+        ) : (
+          <span className="text-[14px] text-[#525252]">
+            Guest checkout · No account required
           </span>
         )}
       </div>
@@ -450,39 +559,154 @@ export function CheckoutPage({
           className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start lg:gap-14"
         >
           <div className="space-y-10 lg:col-span-7">
-            {!user ? (
-              <section className="rounded-[14px] border border-[rgba(30,30,30,0.12)] bg-white p-6 sm:p-8">
-                <h2 className="font-display text-[24px] font-bold tracking-[-0.02em] text-[#111111]">
-                  Sign in to complete your order
-                </h2>
-                <p className="mt-2 max-w-[52ch] text-[14px] leading-[1.6] text-[#525252]">
-                  Your bag stays saved and merges automatically into your account so you can track print progress and reuse delivery addresses.
-                </p>
-
-                <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+            {step === 'confirm' ? (
+              <section
+                aria-labelledby="checkout-confirm-heading"
+                className="rounded-[14px] border border-[rgba(30,30,30,0.12)] bg-white p-6 sm:p-8"
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[rgba(30,30,30,0.1)] pb-4">
+                  <h2
+                    id="checkout-confirm-heading"
+                    className="font-display text-[24px] font-bold tracking-[-0.02em] text-[#111111]"
+                  >
+                    Confirm Your Details
+                  </h2>
                   <button
                     type="button"
-                    onClick={handleGoogleSignIn}
-                    disabled={googleBusy}
-                    className="flex h-12 flex-1 cursor-pointer items-center justify-center gap-3 rounded-full border border-[rgba(30,30,30,0.22)] bg-white px-5 text-[14px] font-medium text-[#111111] transition-colors hover:border-[#111111] hover:bg-[#fafafa] disabled:opacity-55"
+                    onClick={() => {
+                      setError(null);
+                      setStep('details');
+                    }}
+                    className="cursor-pointer text-[13px] font-medium text-[#525252] underline underline-offset-4 hover:text-[#111111]"
                   >
-                    <GoogleMark />
-                    <span>{googleBusy ? 'Connecting to Google...' : 'Continue with Google'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onOpenAccount()}
-                    className="flex h-12 flex-1 cursor-pointer items-center justify-center rounded-full bg-[#111111] px-5 text-[14px] font-medium text-[#f2f2f2] transition-opacity hover:opacity-85"
-                  >
-                    Sign in with Email
+                    Edit details
                   </button>
                 </div>
 
-                {authNote && <p className="mt-3 text-[13px] text-[#991b1b]">{authNote}</p>}
+                {(() => {
+                  const { address } = getActiveAddress();
+                  return (
+                    <dl className="mt-6 space-y-5 text-[14px]">
+                      <div className="border-b border-[rgba(30,30,30,0.08)] pb-5">
+                        <dt className="text-[12px] font-bold uppercase tracking-[0.06em] text-[#5c5c5c]">
+                          Contact
+                        </dt>
+                        <dd className="mt-1.5 text-[#111111]">
+                          <p className="font-medium">{address.recipientName}</p>
+                          <p className="mt-0.5 text-[#4e4e4e]">{activeEmail}</p>
+                          <p className="mt-0.5 tabular-nums text-[#4e4e4e]">{address.phone}</p>
+                        </dd>
+                      </div>
+
+                      <div className="border-b border-[rgba(30,30,30,0.08)] pb-5">
+                        <dt className="text-[12px] font-bold uppercase tracking-[0.06em] text-[#5c5c5c]">
+                          Delivery Address
+                        </dt>
+                        <dd className="mt-1.5 leading-[1.6] text-[#111111]">
+                          {address.line1}
+                          {address.line2 ? `, ${address.line2}` : ''}
+                          <br />
+                          {address.city}, {address.state}{' '}
+                          <span className="tabular-nums">{address.pincode}</span>
+                        </dd>
+                      </div>
+
+                      <div className={notes.trim() ? 'border-b border-[rgba(30,30,30,0.08)] pb-5' : ''}>
+                        <dt className="text-[12px] font-bold uppercase tracking-[0.06em] text-[#5c5c5c]">
+                          Payment Method
+                        </dt>
+                        <dd className="mt-1.5 text-[#111111]">
+                          <p className="font-medium">
+                            {paymentMethod === 'cod'
+                              ? 'Cash on Delivery (+Rs 35)'
+                              : paymentMethod === 'card'
+                                ? 'Card / Netbanking via Razorpay'
+                                : 'UPI Prepaid via Razorpay'}
+                          </p>
+                          <p className="mt-1 text-[13px] text-[#525252]">
+                            {paymentMethod === 'cod'
+                              ? 'No online charge now. Pay when your order arrives.'
+                              : razorpayEnabled
+                                ? 'Clicking confirm opens Razorpay Secure Checkout for the total shown.'
+                                : 'Order will be saved for manual payment confirmation.'}
+                          </p>
+                        </dd>
+                      </div>
+
+                      {notes.trim() && (
+                        <div>
+                          <dt className="text-[12px] font-bold uppercase tracking-[0.06em] text-[#5c5c5c]">
+                            Delivery Note
+                          </dt>
+                          <dd className="mt-1.5 text-[#4e4e4e]">{notes.trim()}</dd>
+                        </div>
+                      )}
+                    </dl>
+                  );
+                })()}
               </section>
             ) : (
               <>
-                <section aria-labelledby="checkout-address-heading">
+                {!user && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[rgba(30,30,30,0.12)] bg-white px-5 py-4">
+                    <p className="text-[13px] text-[#4e4e4e]">
+                      Checking out as a guest. Already have an account?
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={handleGoogleSignIn}
+                        disabled={googleBusy}
+                        className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border border-[rgba(30,30,30,0.2)] bg-white px-3.5 text-[12px] font-medium text-[#111111] transition-colors hover:border-[#111111] disabled:opacity-55"
+                      >
+                        <GoogleMark />
+                        <span>{googleBusy ? 'Connecting...' : 'Google'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onOpenAccount()}
+                        className="inline-flex h-9 cursor-pointer items-center rounded-full border border-[rgba(30,30,30,0.2)] px-3.5 text-[12px] font-medium text-[#111111] transition-colors hover:bg-[#111111] hover:text-[#f2f2f2]"
+                      >
+                        Sign in
+                      </button>
+                    </div>
+                    {authNote && <p className="w-full text-[12px] text-[#991b1b]">{authNote}</p>}
+                  </div>
+                )}
+
+                {!user && (
+                  <section aria-labelledby="checkout-contact-heading">
+                    <h2
+                      id="checkout-contact-heading"
+                      className="font-display text-[22px] font-bold tracking-[-0.02em] text-[#111111]"
+                    >
+                      Contact Email
+                    </h2>
+                    <div className="mt-4">
+                      <label htmlFor="co-email" className="block text-[12px] font-bold uppercase tracking-[0.05em] text-[#111111]">
+                        Email address
+                      </label>
+                      <input
+                        id="co-email"
+                        type="email"
+                        required
+                        autoComplete="email"
+                        value={guestEmail}
+                        onChange={(e) => setGuestEmail(e.target.value)}
+                        placeholder="you@example.com"
+                        className="mt-1.5 h-11 w-full rounded-[8px] border border-[rgba(30,30,30,0.2)] bg-white px-3.5 text-[14px] text-[#111111] placeholder:text-[#767676] focus:border-[#111111] focus:outline-none"
+                      />
+                      <p className="mt-1.5 text-[12px] text-[#666666]">
+                        Used for your order reference and Razorpay payment receipt.
+                      </p>
+                    </div>
+                  </section>
+                )}
+
+                <section
+                  aria-labelledby="checkout-address-heading"
+                  className={!user ? 'border-t border-[rgba(30,30,30,0.12)] pt-8' : ''}
+                >
                   <h2
                     id="checkout-address-heading"
                     className="font-display text-[22px] font-bold tracking-[-0.02em] text-[#111111]"
@@ -490,7 +714,7 @@ export function CheckoutPage({
                     Shipping Address
                   </h2>
 
-                  {addresses.length > 0 && (
+                  {user && addresses.length > 0 && (
                     <div className="mt-4 space-y-2.5">
                       {addresses.map((a) => (
                         <label
@@ -509,7 +733,7 @@ export function CheckoutPage({
                             className="mt-1 accent-[#111111]"
                           />
                           <span>
-                            <strong className="text-[#111111]">{a.label}</strong> — {a.recipientName},{' '}
+                            <strong className="text-[#111111]">{a.label}</strong> · {a.recipientName},{' '}
                             <span className="tabular-nums">{a.phone}</span>
                             <span className="mt-0.5 block text-[13px] text-[#525252]">
                               {a.line1}
@@ -532,7 +756,7 @@ export function CheckoutPage({
                     </div>
                   )}
 
-                  {selectedAddressId === 'new' && (
+                  {(!user || selectedAddressId === 'new') && (
                     <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <div>
                         <label htmlFor="co-name" className="block text-[12px] font-bold uppercase tracking-[0.05em] text-[#111111]">
@@ -634,15 +858,17 @@ export function CheckoutPage({
                           className="mt-1.5 h-11 w-full rounded-[8px] border border-[rgba(30,30,30,0.2)] bg-white px-3.5 tabular-nums text-[14px] text-[#111111] placeholder:text-[#767676] focus:border-[#111111] focus:outline-none"
                         />
                       </div>
-                      <label className="flex items-center gap-2.5 self-end pb-3 text-[13px] text-[#4e4e4e]">
-                        <input
-                          type="checkbox"
-                          checked={saveAddress}
-                          onChange={(e) => setSaveAddress(e.target.checked)}
-                          className="accent-[#111111]"
-                        />
-                        <span>Save address to account</span>
-                      </label>
+                      {user && (
+                        <label className="flex items-center gap-2.5 self-end pb-3 text-[13px] text-[#4e4e4e]">
+                          <input
+                            type="checkbox"
+                            checked={saveAddress}
+                            onChange={(e) => setSaveAddress(e.target.checked)}
+                            className="accent-[#111111]"
+                          />
+                          <span>Save address to account</span>
+                        </label>
+                      )}
                     </div>
                   )}
                 </section>
@@ -660,7 +886,7 @@ export function CheckoutPage({
                   <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
                     {[
                       { id: 'upi' as const, label: 'UPI Prepaid', note: '0% fee · Free ship over Rs 999' },
-                      { id: 'card' as const, label: 'Card / Netbanking', note: 'Prepaid confirmation link' },
+                      { id: 'card' as const, label: 'Card / Netbanking', note: 'Secured via Razorpay' },
                       { id: 'cod' as const, label: 'Cash on Delivery', note: '+Rs 35 COD handling' },
                     ].map((opt) => (
                       <button
@@ -820,24 +1046,32 @@ export function CheckoutPage({
               {statusNote && <p className="mt-4 text-[13px] text-[#4e4e4e]">{statusNote}</p>}
               {error && <p className="mt-4 text-[13px] font-medium text-[#991b1b]">{error}</p>}
 
-              {user ? (
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="mt-6 h-12 w-full cursor-pointer rounded-full bg-[#111111] text-[14px] font-medium text-[#f2f2f2] transition-opacity hover:opacity-85 disabled:opacity-50"
-                >
-                  {submitting
+              <button
+                type="submit"
+                disabled={submitting}
+                className="mt-6 h-12 w-full cursor-pointer rounded-full bg-[#111111] text-[14px] font-medium text-[#f2f2f2] transition-opacity hover:opacity-85 disabled:opacity-50"
+              >
+                {step === 'details'
+                  ? 'Review & Confirm Details'
+                  : submitting
                     ? paymentMethod !== 'cod' && razorpayEnabled
                       ? 'Opening Razorpay...'
                       : 'Placing Order...'
                     : paymentMethod !== 'cod' && razorpayEnabled
-                      ? `Pay ${formatInr(totalInr)} with Razorpay`
-                      : `Place Order · ${formatInr(totalInr)}`}
+                      ? `Confirm & Pay ${formatInr(totalInr)}`
+                      : `Confirm Order · ${formatInr(totalInr)}`}
+              </button>
+              {step === 'confirm' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setStep('details');
+                  }}
+                  className="mt-3 w-full cursor-pointer text-center text-[13px] font-medium text-[#525252] underline underline-offset-4 hover:text-[#111111]"
+                >
+                  Edit delivery details
                 </button>
-              ) : (
-                <p className="mt-5 text-[12px] text-[#525252]">
-                  Sign in on the left to unlock order placement.
-                </p>
               )}
 
               <p className="mt-4 text-[12px] leading-[1.55] text-[#5c5c5c]">

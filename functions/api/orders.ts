@@ -2,6 +2,7 @@ import type { Env } from './_lib/db';
 import { getCurrentUser } from './_lib/auth';
 import {
   badRequest,
+  isValidEmail,
   json,
   newId,
   orderCode,
@@ -74,20 +75,26 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const user = await getCurrentUser(request, env);
-  if (!user) return unauthorized('Please sign in to place an order.');
 
   const body = (await request.json().catch(() => ({}))) as {
     items?: { productId: string; variant: string; quantity: number }[];
     paymentMethod?: 'upi' | 'card' | 'cod';
     promoCode?: string | null;
     notes?: string;
+    customerEmail?: string;
     address?: OrderAddressInput;
   };
+
+  const customerEmail = (user?.email || String(body.customerEmail || '')).trim().toLowerCase();
+  if (!isValidEmail(customerEmail)) {
+    return badRequest('Enter a valid email address for order confirmation and updates.');
+  }
 
   const paymentMethod = normalizePaymentMethod(body.paymentMethod);
   const prepared = await prepareOrderTotals(
     env,
-    user.id,
+    user?.id || null,
+    customerEmail,
     body.items || [],
     paymentMethod,
     body.promoCode,
@@ -102,18 +109,21 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const id = newId('ord');
   const codeStr = orderCode('PS');
   const paymentStatus = paymentMethod === 'cod' ? 'cod_due_on_delivery' : 'awaiting_confirmation';
+  const customerName = (user?.name || data.address.recipientName).trim();
 
   await env.DB.prepare(
     `INSERT INTO orders (
-      id, order_code, user_id, status, payment_method, payment_status,
+      id, order_code, user_id, customer_name, customer_email, status, payment_method, payment_status,
       subtotal_inr, discount_inr, shipping_inr, cod_fee_inr, total_inr,
       promo_code, shipping_address_json, notes
-    ) VALUES (?, ?, ?, 'placed', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ) VALUES (?, ?, ?, ?, ?, 'placed', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       id,
       codeStr,
-      user.id,
+      user?.id || null,
+      customerName,
+      customerEmail,
       paymentMethod,
       paymentStatus,
       data.subtotalInr,
@@ -139,11 +149,13 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       id,
       'placed',
       paymentMethod === 'cod'
-        ? 'Order received (Cash on Delivery). Queued for studio printing.'
-        : 'Order received. Awaiting manual UPI/prepaid confirmation before dispatch.'
+        ? `Order received (Cash on Delivery${user ? '' : ', guest checkout'}). Queued for studio printing.`
+        : `Order received${user ? '' : ' (guest checkout)'}. Awaiting manual UPI/prepaid confirmation before dispatch.`
     )
   );
-  itemStmts.push(env.DB.prepare('DELETE FROM cart_items WHERE user_id = ?').bind(user.id));
+  if (user) {
+    itemStmts.push(env.DB.prepare('DELETE FROM cart_items WHERE user_id = ?').bind(user.id));
+  }
 
   await env.DB.batch(itemStmts);
 

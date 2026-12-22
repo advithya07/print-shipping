@@ -1,6 +1,6 @@
 import type { Env } from '../../_lib/db';
 import { getCurrentUser } from '../../_lib/auth';
-import { badRequest, json, newId, orderCode, unauthorized } from '../../_lib/db';
+import { badRequest, isValidEmail, json, newId, orderCode } from '../../_lib/db';
 import {
   normalizePaymentMethod,
   prepareOrderTotals,
@@ -9,7 +9,6 @@ import {
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const user = await getCurrentUser(request, env);
-  if (!user) return unauthorized('Please sign in to place an order.');
 
   const keyId = env.RAZORPAY_KEY_ID?.trim() || '';
   const keySecret = env.RAZORPAY_KEY_SECRET?.trim() || '';
@@ -25,8 +24,14 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     paymentMethod?: 'upi' | 'card' | 'cod';
     promoCode?: string | null;
     notes?: string;
+    customerEmail?: string;
     address?: OrderAddressInput;
   };
+
+  const customerEmail = (user?.email || String(body.customerEmail || '')).trim().toLowerCase();
+  if (!isValidEmail(customerEmail)) {
+    return badRequest('Enter a valid email address for order confirmation and payment receipt.');
+  }
 
   const paymentMethod = normalizePaymentMethod(body.paymentMethod);
   if (paymentMethod === 'cod') {
@@ -35,7 +40,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
   const prepared = await prepareOrderTotals(
     env,
-    user.id,
+    user?.id || null,
+    customerEmail,
     body.items || [],
     paymentMethod,
     body.promoCode,
@@ -47,6 +53,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const id = newId('ord');
   const codeStr = orderCode('PS');
   const amountPaise = Math.round(data.totalInr * 100);
+  const customerName = (user?.name || data.address.recipientName).trim();
 
   if (amountPaise < 100) {
     return badRequest('Order total must be at least Rs 1 for online payment.');
@@ -66,7 +73,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       notes: {
         order_id: id,
         order_code: codeStr,
-        user_id: user.id,
+        customer_type: user ? 'account' : 'guest',
+        customer_email: customerEmail,
         preferred_method: paymentMethod,
       },
     }),
@@ -89,15 +97,17 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
   await env.DB.prepare(
     `INSERT INTO orders (
-      id, order_code, user_id, status, payment_method, payment_status,
+      id, order_code, user_id, customer_name, customer_email, status, payment_method, payment_status,
       subtotal_inr, discount_inr, shipping_inr, cod_fee_inr, total_inr,
       promo_code, shipping_address_json, notes, razorpay_order_id
-    ) VALUES (?, ?, ?, 'placed', ?, 'pending_razorpay', ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ) VALUES (?, ?, ?, ?, ?, 'placed', ?, 'pending_razorpay', ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       id,
       codeStr,
-      user.id,
+      user?.id || null,
+      customerName,
+      customerEmail,
       paymentMethod,
       data.subtotalInr,
       data.discountInr,
@@ -122,7 +132,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       newId('oe'),
       id,
       'placed',
-      `Razorpay checkout initiated (${rzpPayload.id}). Awaiting payment verification.`
+      `Razorpay checkout initiated (${rzpPayload.id}${user ? '' : ', guest'}). Awaiting payment verification.`
     )
   );
 
@@ -153,9 +163,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
         name: 'Print Shipping',
         description: `Order ${codeStr}`,
         prefill: {
-          name: data.address.recipientName || user.name,
-          email: user.email,
-          contact: data.address.phone || user.phone || '',
+          name: data.address.recipientName || customerName,
+          email: customerEmail,
+          contact: data.address.phone || user?.phone || '',
         },
       },
     },

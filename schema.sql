@@ -118,7 +118,9 @@ CREATE TABLE IF NOT EXISTS promo_codes (
 CREATE TABLE IF NOT EXISTS orders (
   id TEXT PRIMARY KEY,
   order_code TEXT NOT NULL UNIQUE,
-  user_id TEXT NOT NULL,
+  user_id TEXT,
+  customer_name TEXT NOT NULL DEFAULT '',
+  customer_email TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'placed' CHECK (status IN ('placed', 'printing', 'packed', 'shipped', 'delivered', 'cancelled')),
   payment_method TEXT NOT NULL CHECK (payment_method IN ('upi', 'card', 'cod')),
   payment_status TEXT NOT NULL DEFAULT 'awaiting_confirmation',
@@ -136,9 +138,10 @@ CREATE TABLE IF NOT EXISTS orders (
   paid_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
 );
 CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
+CREATE INDEX IF NOT EXISTS idx_orders_email ON orders(customer_email);
 CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created_at DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_razorpay_order_id ON orders(razorpay_order_id) WHERE razorpay_order_id IS NOT NULL;
 

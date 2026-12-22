@@ -102,6 +102,7 @@ export const api = {
     paymentMethod: 'upi' | 'card';
     promoCode?: string | null;
     notes?: string;
+    customerEmail?: string;
     address: {
       recipientName: string;
       phone: string;
@@ -143,6 +144,7 @@ export const api = {
     paymentMethod: 'upi' | 'card' | 'cod';
     promoCode?: string | null;
     notes?: string;
+    customerEmail?: string;
     address: {
       recipientName: string;
       phone: string;

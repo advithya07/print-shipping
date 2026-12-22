@@ -56,7 +56,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     'SELECT id, user_id, payment_status FROM orders WHERE razorpay_order_id = ? LIMIT 1'
   )
     .bind(rzpOrderId)
-    .first<{ id: string; user_id: string; payment_status: string }>();
+    .first<{ id: string; user_id: string | null; payment_status: string }>();
 
   if (!orderRow) return json({ ok: true, ignored: 'order_not_found' });
   if (orderRow.payment_status === 'paid' || orderRow.payment_status === 'paid_stock_review') {
@@ -75,7 +75,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const stockRes = await decrementStockAtomically(env, items);
   const finalStatus = stockRes.ok ? 'paid' : 'paid_stock_review';
 
-  await env.DB.batch([
+  const updateStmts = [
     env.DB.prepare(
       `UPDATE orders
        SET payment_status = ?, razorpay_payment_id = ?, paid_at = datetime('now'), updated_at = datetime('now')
@@ -89,8 +89,11 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
         ? `Payment captured via Razorpay webhook (${rzpPaymentId}).`
         : `Payment captured via Razorpay webhook (${rzpPaymentId}), flagged for studio stock review.`
     ),
-    env.DB.prepare('DELETE FROM cart_items WHERE user_id = ?').bind(orderRow.user_id),
-  ]);
+  ];
+  if (orderRow.user_id) {
+    updateStmts.push(env.DB.prepare('DELETE FROM cart_items WHERE user_id = ?').bind(orderRow.user_id));
+  }
+  await env.DB.batch(updateStmts);
 
   return json({ ok: true, paymentStatus: finalStatus });
 };

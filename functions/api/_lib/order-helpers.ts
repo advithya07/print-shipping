@@ -60,7 +60,8 @@ export function validateAddress(addr?: OrderAddressInput): string | null {
 
 export async function prepareOrderTotals(
   env: Env,
-  userId: string,
+  userId: string | null,
+  customerEmail: string,
   rawItems: { productId: string; variant: string; quantity: number }[],
   paymentMethod: 'upi' | 'card' | 'cod',
   promoCode: string | null | undefined,
@@ -126,11 +127,17 @@ export async function prepareOrderTotals(
     if (promo && promo.active && subtotalInr >= promo.min_order_inr) {
       let eligible = true;
       if (promo.first_order_only) {
-        const prior = await env.DB.prepare(
-          "SELECT COUNT(*) AS cnt FROM orders WHERE user_id = ? AND status != 'cancelled' AND payment_status != 'pending_razorpay'"
-        )
-          .bind(userId)
-          .first<{ cnt: number }>();
+        const prior = userId
+          ? await env.DB.prepare(
+              "SELECT COUNT(*) AS cnt FROM orders WHERE user_id = ? AND status != 'cancelled' AND payment_status != 'pending_razorpay'"
+            )
+              .bind(userId)
+              .first<{ cnt: number }>()
+          : await env.DB.prepare(
+              "SELECT COUNT(*) AS cnt FROM orders WHERE LOWER(customer_email) = ? AND status != 'cancelled' AND payment_status != 'pending_razorpay'"
+            )
+              .bind(customerEmail.trim().toLowerCase())
+              .first<{ cnt: number }>();
         if ((prior?.cnt ?? 0) > 0) eligible = false;
       }
       if (eligible) {

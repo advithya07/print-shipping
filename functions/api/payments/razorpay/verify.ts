@@ -9,7 +9,6 @@ import {
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const user = await getCurrentUser(request, env);
-  if (!user) return unauthorized('Please sign in to verify payment.');
 
   const keySecret = env.RAZORPAY_KEY_SECRET?.trim() || '';
   if (!keySecret) {
@@ -32,13 +31,17 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     return badRequest('Missing payment verification fields.');
   }
 
-  const orderRow = await env.DB.prepare(
-    'SELECT * FROM orders WHERE id = ? AND user_id = ? LIMIT 1'
-  )
-    .bind(orderId, user.id)
+  const orderRow = await env.DB.prepare('SELECT * FROM orders WHERE id = ? LIMIT 1')
+    .bind(orderId)
     .first<Record<string, unknown>>();
 
   if (!orderRow) return notFound('Order not found.');
+
+  const orderUserId = orderRow.user_id ? String(orderRow.user_id) : null;
+  if (orderUserId) {
+    if (!user) return unauthorized('Please sign in to verify this order payment.');
+    if (user.id !== orderUserId) return notFound('Order not found.');
+  }
 
   const storedRzpOrderId = String(orderRow.razorpay_order_id || '');
   if (!storedRzpOrderId) {
@@ -72,7 +75,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     const stockRes = await decrementStockAtomically(env, items);
     finalPaymentStatus = stockRes.ok ? 'paid' : 'paid_stock_review';
 
-    await env.DB.batch([
+    const updateStmts = [
       env.DB.prepare(
         `UPDATE orders
          SET payment_status = ?, razorpay_payment_id = ?, razorpay_signature = ?,
@@ -87,8 +90,11 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
           ? `Payment verified via Razorpay (${rzpPaymentId}). Queued for studio printing.`
           : `Payment verified via Razorpay (${rzpPaymentId}), flagged for studio stock review.`
       ),
-      env.DB.prepare('DELETE FROM cart_items WHERE user_id = ?').bind(user.id),
-    ]);
+    ];
+    if (orderUserId) {
+      updateStmts.push(env.DB.prepare('DELETE FROM cart_items WHERE user_id = ?').bind(orderUserId));
+    }
+    await env.DB.batch(updateStmts);
   }
 
   return json({
