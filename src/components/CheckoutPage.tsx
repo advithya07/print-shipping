@@ -256,7 +256,7 @@ export function CheckoutPage({
                 });
                 setConfirmed({ order: verified.order, addressSummary, itemCount });
                 onOrderPlaced(verified.order);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
               } catch (verifyErr) {
                 setError(
                   verifyErr instanceof Error
@@ -297,7 +297,7 @@ export function CheckoutPage({
 
       setConfirmed({ order: res.order, addressSummary, itemCount });
       onOrderPlaced(res.order);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not place order.');
     } finally {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { api } from './api';
 import { AccountDrawer } from './components/AccountDrawer';
 import { CartPage } from './components/CartPage';
@@ -195,20 +195,35 @@ export function App() {
   }, [loadProducts, showToast, syncUserCollections]);
 
   useEffect(() => {
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
     const onPopState = () => setRoute(window.location.pathname);
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   const navigate = useCallback((path: string) => {
-    if (window.location.pathname !== path) window.history.pushState({}, '', path);
+    const nextNorm = path.replace(/\/+$/, '') || '/';
+    const curNorm = window.location.pathname.replace(/\/+$/, '') || '/';
+    if (curNorm !== nextNorm) {
+      window.history.pushState({}, '', path);
+    }
     setRoute(path);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
     setSelectedProduct(null);
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
   }, []);
 
   const normalizedRoute = route.replace(/\/+$/, '') || '/';
   const activePolicy = findPolicyByPath(normalizedRoute);
+
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [normalizedRoute]);
 
   useEffect(() => {
     if (activePolicy) {
@@ -234,7 +249,7 @@ export function App() {
       return;
     }
     if (id === 'shop') { navigate('/shop'); return; }
-    if (route !== '/') { navigate('/'); window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }), 60); return; }
+    if (route !== '/') { navigate('/'); window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }), 80); return; }
     const el = document.getElementById(id);
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [navigate, route]);
