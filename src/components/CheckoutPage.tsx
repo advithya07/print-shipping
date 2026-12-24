@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, ShoppingBag } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ShoppingBag, Truck } from 'lucide-react';
 import { api } from '../api';
 import type { Address, CartItem, Order, User } from '../types';
+import { estimateDelivery } from '../utils/delivery';
 import { calculateShipping, formatInr } from '../utils/format';
 import { loadRazorpayScript } from '../utils/razorpay';
 
@@ -86,6 +87,8 @@ export function CheckoutPage({
     addressSummary: string;
     itemCount: number;
     wasGuest: boolean;
+    deliveryRange: string;
+    deliveryWindow: string;
   } | null>(null);
 
   useEffect(() => {
@@ -127,6 +130,15 @@ export function CheckoutPage({
   const netSubtotal = Math.max(0, subtotal - discount);
   const { shippingInr, codFeeInr } = calculateShipping(netSubtotal, paymentMethod);
   const totalInr = netSubtotal + shippingInr + codFeeInr;
+  const selectedSavedAddr = user ? addresses.find((a) => a.id === selectedAddressId) : undefined;
+  const liveLocation = selectedSavedAddr
+    ? {
+        pincode: selectedSavedAddr.pincode,
+        city: selectedSavedAddr.city,
+        state: selectedSavedAddr.state,
+      }
+    : { pincode, city, state: stateName };
+  const delivery = estimateDelivery(items, liveLocation, paymentMethod);
 
   const handleGoogleSignIn = () => {
     setAuthNote(null);
@@ -320,6 +332,8 @@ export function CheckoutPage({
                   addressSummary,
                   itemCount,
                   wasGuest: !user,
+                  deliveryRange: delivery.dateRangeLabel,
+                  deliveryWindow: delivery.dayRangeLabel,
                 });
                 onOrderPlaced(verified.order);
                 window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
@@ -368,6 +382,8 @@ export function CheckoutPage({
         addressSummary,
         itemCount,
         wasGuest: !user,
+        deliveryRange: delivery.dateRangeLabel,
+        deliveryWindow: delivery.dayRangeLabel,
       });
       onOrderPlaced(res.order);
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
@@ -435,6 +451,12 @@ export function CheckoutPage({
             <div className="flex flex-col gap-1 border-b border-[rgba(30,30,30,0.1)] pb-4 sm:flex-row sm:justify-between">
               <dt className="shrink-0 text-[#525252]">Deliver to</dt>
               <dd className="text-[#111111] sm:max-w-[36ch] sm:text-right">{confirmed.addressSummary}</dd>
+            </div>
+            <div className="flex flex-wrap justify-between gap-2 border-b border-[rgba(30,30,30,0.1)] pb-4">
+              <dt className="text-[#525252]">Estimated delivery</dt>
+              <dd className="tabular-nums font-medium text-[#111111]">
+                {confirmed.deliveryRange} ({confirmed.deliveryWindow})
+              </dd>
             </div>
             <div className="flex justify-between pt-1 text-[18px] font-bold text-[#111111]">
               <dt>Order Total</dt>
@@ -611,6 +633,25 @@ export function CheckoutPage({
                         </dd>
                       </div>
 
+                      <div className="border-b border-[rgba(30,30,30,0.08)] pb-5">
+                        <dt className="text-[12px] font-bold uppercase tracking-[0.06em] text-[#5c5c5c]">
+                          Estimated Delivery
+                        </dt>
+                        <dd className="mt-1.5 text-[#111111]">
+                          <p className="tabular-nums font-medium">
+                            {delivery.dateRangeLabel}{' '}
+                            <span className="font-normal text-[#525252]">
+                              ({delivery.dayRangeLabel})
+                            </span>
+                          </p>
+                          <p className="mt-1 tabular-nums text-[13px] text-[#525252]">
+                            Print &amp; pack: {delivery.dispatchWindowLabel} ({delivery.totalPrintHours} hrs,{' '}
+                            {delivery.orderReason.toLowerCase()}) · Transit: {delivery.transitWindowLabel} to{' '}
+                            {delivery.locationLabel}
+                          </p>
+                        </dd>
+                      </div>
+
                       <div className={notes.trim() ? 'border-b border-[rgba(30,30,30,0.08)] pb-5' : ''}>
                         <dt className="text-[12px] font-bold uppercase tracking-[0.06em] text-[#5c5c5c]">
                           Payment Method
@@ -753,6 +794,15 @@ export function CheckoutPage({
                         />
                         <span>Use a new address</span>
                       </label>
+                      {selectedSavedAddr && (
+                        <p className="flex items-center gap-2 pt-1 text-[13px] text-[#4e4e4e]">
+                          <Truck className="h-3.5 w-3.5 shrink-0 text-[#111111]" aria-hidden="true" />
+                          <span className="tabular-nums">
+                            Est. delivery to <strong className="font-medium text-[#111111]">{delivery.locationLabel}</strong>:{' '}
+                            <strong className="font-medium text-[#111111]">{delivery.dateRangeLabel}</strong> ({delivery.dayRangeLabel})
+                          </span>
+                        </p>
+                      )}
                     </div>
                   )}
 
@@ -869,6 +919,18 @@ export function CheckoutPage({
                           <span>Save address to account</span>
                         </label>
                       )}
+                      <p className="flex items-center gap-2 text-[13px] text-[#4e4e4e] sm:col-span-2">
+                        <Truck className="h-3.5 w-3.5 shrink-0 text-[#111111]" aria-hidden="true" />
+                        {delivery.locationSource === 'default' ? (
+                          <span>Enter your 6-digit PIN code for a location-based delivery estimate.</span>
+                        ) : (
+                          <span className="tabular-nums">
+                            {delivery.locationLabel} · Est.{' '}
+                            <strong className="font-medium text-[#111111]">{delivery.dateRangeLabel}</strong> (
+                            {delivery.dayRangeLabel})
+                          </span>
+                        )}
+                      </p>
                     </div>
                   )}
                 </section>
@@ -1042,6 +1104,71 @@ export function CheckoutPage({
                   <dd className="tabular-nums">{formatInr(totalInr)}</dd>
                 </div>
               </dl>
+
+              <div className="mt-5 border-t border-[rgba(30,30,30,0.1)] pt-5" aria-live="polite">
+                <div className="flex items-baseline justify-between gap-2 text-[13px]">
+                  <span className="flex items-center gap-1.5 font-medium text-[#525252]">
+                    <Truck className="h-3.5 w-3.5 shrink-0 text-[#111111]" aria-hidden="true" />
+                    <span>Estimated delivery</span>
+                  </span>
+                  <span className="tabular-nums text-[12px] font-medium text-[#525252]">
+                    {delivery.dayRangeLabel}
+                  </span>
+                </div>
+                <p className="mt-1.5 font-display text-[19px] font-bold leading-tight tracking-[-0.02em] tabular-nums text-[#111111]">
+                  {delivery.dateRangeLabel}
+                </p>
+
+                <div
+                  className="mt-3 flex h-[4px] w-full gap-[2px] overflow-hidden rounded-full bg-[rgba(30,30,30,0.08)]"
+                  aria-hidden="true"
+                >
+                  <div
+                    className="h-full rounded-l-full bg-[#111111] transition-all duration-300"
+                    style={{ width: `${delivery.prepSharePct}%` }}
+                  />
+                  <div
+                    className="h-full rounded-r-full bg-[#767676] transition-all duration-300"
+                    style={{ width: `${delivery.transitSharePct}%` }}
+                  />
+                </div>
+
+                <div className="mt-2 grid grid-cols-2 gap-3 text-[12px] leading-snug text-[#525252]">
+                  <div>
+                    <span className="font-medium text-[#111111]">Print &amp; pack</span>
+                    <span className="block tabular-nums">
+                      {delivery.dispatchWindowLabel} ({delivery.totalPrintHours} hrs)
+                    </span>
+                  </div>
+                  <div className="text-right">
+                    <span className="font-medium text-[#111111]">Courier transit</span>
+                    <span className="block tabular-nums">
+                      {delivery.transitWindowLabel} · {delivery.locationLabel}
+                    </span>
+                  </div>
+                </div>
+
+                {(delivery.cutoffNote || delivery.codExtraDay || delivery.locationTier === 'extended' || delivery.locationSource === 'default') && (
+                  <p className="mt-2.5 text-[12px] leading-[1.45] text-[#525252]">
+                    {[
+                      delivery.locationSource === 'default'
+                        ? 'Add a 6-digit PIN code to refine transit timing.'
+                        : null,
+                      delivery.cutoffNote,
+                      delivery.codExtraDay ? 'COD can add up to 1 day before dispatch.' : null,
+                      delivery.locationTier === 'extended'
+                        ? 'Remote or hill lane: allow an extra day if needed.'
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                  </p>
+                )}
+
+                <p className="mt-2 text-[11px] leading-[1.45] text-[#666666]">
+                  Mon to Sat working days. Estimate reflects {delivery.orderReason.toLowerCase()} and destination zone.
+                </p>
+              </div>
 
               {statusNote && <p className="mt-4 text-[13px] text-[#4e4e4e]">{statusNote}</p>}
               {error && <p className="mt-4 text-[13px] font-medium text-[#991b1b]">{error}</p>}
