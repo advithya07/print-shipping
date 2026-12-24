@@ -360,7 +360,7 @@ export function CartPage({
               </dl>
 
               <p className="mt-3 text-[12px] leading-[1.55] text-[#666666]">
-                Cash on Delivery adds Rs 35 handling at checkout. Try code <span className="font-medium text-[#111111]">FIRST10</span> for 10% off your first order.
+                Pay with UPI, card, netbanking, or wallets via Razorpay. Try code <span className="font-medium text-[#111111]">FIRST10</span> for 10% off your first order.
               </p>
 
               <button

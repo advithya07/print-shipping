@@ -67,10 +67,8 @@ export function CheckoutPage({
   const [saveAddress, setSaveAddress] = useState(true);
   const [step, setStep] = useState<'details' | 'confirm'>('details');
 
-  const [paymentMethod, setPaymentMethod] = useState<'upi' | 'card' | 'cod'>('upi');
+  const paymentMethod = 'upi' as const;
   const [razorpayEnabled, setRazorpayEnabled] = useState(false);
-  const [razorpayMode, setRazorpayMode] = useState<'live' | 'test' | null>(null);
-  const [configLoaded, setConfigLoaded] = useState(false);
   const [notes, setNotes] = useState('');
   const [promoInput, setPromoInput] = useState(promo?.code || '');
   const [promoError, setPromoError] = useState<string | null>(null);
@@ -100,13 +98,9 @@ export function CheckoutPage({
       .getPaymentConfig()
       .then((cfg) => {
         setRazorpayEnabled(Boolean(cfg.razorpayEnabled));
-        setRazorpayMode(cfg.mode);
       })
       .catch(() => {
         setRazorpayEnabled(false);
-      })
-      .finally(() => {
-        setConfigLoaded(true);
       });
   }, []);
 
@@ -280,11 +274,11 @@ export function CheckoutPage({
         quantity: i.quantity,
       }));
 
-      // Use Razorpay Standard Checkout for prepaid methods when configured
-      if (paymentMethod !== 'cod' && razorpayEnabled) {
+      // Use Razorpay Standard Checkout when configured
+      if (razorpayEnabled) {
         const scriptReady = await loadRazorpayScript();
         if (!scriptReady || !window.Razorpay) {
-          setError('Could not load Razorpay Checkout. Check your connection or choose Cash on Delivery.');
+          setError('Could not load Razorpay Checkout. Check your connection and try again.');
           setSubmitting(false);
           return;
         }
@@ -312,7 +306,7 @@ export function CheckoutPage({
             theme: { color: '#111111' },
             modal: {
               ondismiss: () => {
-                setStatusNote('Payment cancelled. Your bag is unchanged so you can retry or choose Cash on Delivery.');
+                setStatusNote('Payment cancelled. Your bag is unchanged so you can try again.');
                 setSubmitting(false);
                 resolve();
               },
@@ -354,7 +348,7 @@ export function CheckoutPage({
           rzp.on('payment.failed', (failure) => {
             setError(
               failure.error?.description ||
-                'Payment did not go through. Your bag is unchanged; try again or pick Cash on Delivery.'
+                'Payment did not go through. Your bag is unchanged; please try again.'
             );
             setSubmitting(false);
             resolve();
@@ -431,13 +425,11 @@ export function CheckoutPage({
               </dd>
             </div>
             <div className="flex flex-wrap justify-between gap-2 border-b border-[rgba(30,30,30,0.1)] pb-4">
-              <dt className="text-[#525252]">Payment method</dt>
-              <dd className="font-medium uppercase text-[#111111]">
+              <dt className="text-[#525252]">Payment</dt>
+              <dd className="font-medium text-[#111111]">
                 {confirmed.order.paymentMethod === 'cod'
                   ? 'Cash on Delivery'
-                  : confirmed.order.paymentMethod === 'card'
-                    ? 'Card / Netbanking'
-                    : 'UPI Prepaid'}
+                  : 'Online via Razorpay'}
               </dd>
             </div>
             {confirmed.order.razorpayPaymentId && (
@@ -654,22 +646,18 @@ export function CheckoutPage({
 
                       <div className={notes.trim() ? 'border-b border-[rgba(30,30,30,0.08)] pb-5' : ''}>
                         <dt className="text-[12px] font-bold uppercase tracking-[0.06em] text-[#5c5c5c]">
-                          Payment Method
+                          Payment
                         </dt>
                         <dd className="mt-1.5 text-[#111111]">
                           <p className="font-medium">
-                            {paymentMethod === 'cod'
-                              ? 'Cash on Delivery (+Rs 35)'
-                              : paymentMethod === 'card'
-                                ? 'Card / Netbanking via Razorpay'
-                                : 'UPI Prepaid via Razorpay'}
+                            {razorpayEnabled
+                              ? 'Razorpay Secure Checkout'
+                              : 'Manual prepaid confirmation'}
                           </p>
                           <p className="mt-1 text-[13px] text-[#525252]">
-                            {paymentMethod === 'cod'
-                              ? 'No online charge now. Pay when your order arrives.'
-                              : razorpayEnabled
-                                ? 'Clicking confirm opens Razorpay Secure Checkout for the total shown.'
-                                : 'Order will be saved for manual payment confirmation.'}
+                            {razorpayEnabled
+                              ? 'Pick UPI, card, netbanking, or a wallet inside Razorpay once you confirm.'
+                              : 'Order will be saved for manual payment confirmation.'}
                           </p>
                         </dd>
                       </div>
@@ -935,55 +923,6 @@ export function CheckoutPage({
                   )}
                 </section>
 
-                <section
-                  aria-labelledby="checkout-payment-heading"
-                  className="border-t border-[rgba(30,30,30,0.12)] pt-8"
-                >
-                  <h2
-                    id="checkout-payment-heading"
-                    className="font-display text-[22px] font-bold tracking-[-0.02em] text-[#111111]"
-                  >
-                    Payment Preference
-                  </h2>
-                  <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    {[
-                      { id: 'upi' as const, label: 'UPI Prepaid', note: '0% fee · Free ship over Rs 999' },
-                      { id: 'card' as const, label: 'Card / Netbanking', note: 'Secured via Razorpay' },
-                      { id: 'cod' as const, label: 'Cash on Delivery', note: '+Rs 35 COD handling' },
-                    ].map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        aria-pressed={paymentMethod === opt.id}
-                        onClick={() => setPaymentMethod(opt.id)}
-                        className={`cursor-pointer rounded-[12px] border p-4 text-left transition-colors ${
-                          paymentMethod === opt.id
-                            ? 'border-[#111111] bg-[#111111] text-[#f2f2f2]'
-                            : 'border-[rgba(30,30,30,0.16)] bg-white text-[#111111] hover:border-[#111111]'
-                        }`}
-                      >
-                        <span className="block text-[14px] font-bold">{opt.label}</span>
-                        <span
-                          className={`mt-1 block text-[12px] leading-snug ${
-                            paymentMethod === opt.id ? 'text-[#d4d4d4]' : 'text-[#525252]'
-                          }`}
-                        >
-                          {opt.note}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                  <p className="mt-3 text-[12px] leading-[1.55] text-[#666666]">
-                    {paymentMethod === 'cod'
-                      ? 'Pay in cash or UPI when your order arrives. Adds Rs 35 COD handling.'
-                      : razorpayEnabled
-                        ? `Secured by Razorpay Checkout${razorpayMode === 'test' ? ' (test mode)' : ''}. Supports UPI, cards, netbanking, and wallets.`
-                        : configLoaded
-                          ? 'Razorpay online checkout is awaiting API key setup. You can still place this order for manual confirmation or choose Cash on Delivery.'
-                          : 'Checking Razorpay checkout availability...'}
-                  </p>
-                </section>
-
                 <section className="border-t border-[rgba(30,30,30,0.12)] pt-8">
                   <label htmlFor="co-notes" className="block text-[12px] font-bold uppercase tracking-[0.05em] text-[#111111]">
                     Delivery note <span className="font-normal normal-case text-[#666666]">(optional)</span>
@@ -1093,12 +1032,6 @@ export function CheckoutPage({
                     {shippingInr === 0 ? 'Free' : formatInr(shippingInr)}
                   </dd>
                 </div>
-                {codFeeInr > 0 && (
-                  <div className="flex justify-between">
-                    <dt className="text-[#525252]">COD fee</dt>
-                    <dd className="tabular-nums text-[#111111]">{formatInr(codFeeInr)}</dd>
-                  </div>
-                )}
                 <div className="flex justify-between border-t border-[rgba(30,30,30,0.1)] pt-3.5 text-[18px] font-bold text-[#111111]">
                   <dt>Order Total</dt>
                   <dd className="tabular-nums">{formatInr(totalInr)}</dd>
@@ -1187,10 +1120,10 @@ export function CheckoutPage({
                 {step === 'details'
                   ? 'Review & Confirm Details'
                   : submitting
-                    ? paymentMethod !== 'cod' && razorpayEnabled
+                    ? razorpayEnabled
                       ? 'Opening Razorpay...'
                       : 'Placing Order...'
-                    : paymentMethod !== 'cod' && razorpayEnabled
+                    : razorpayEnabled
                       ? `Confirm & Pay ${formatInr(totalInr)}`
                       : `Confirm Order · ${formatInr(totalInr)}`}
               </button>
