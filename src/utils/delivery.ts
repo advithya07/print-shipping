@@ -399,32 +399,32 @@ export function estimateDelivery(
   // Realistic made-to-order print + QC + packing window based on actual catalog printHours
   let prepMinDays = 1;
   let prepMaxDays = 1;
-  let orderReason = 'Quick solo print';
+  let orderReason = 'quick solo print';
 
   if (totalPrintHours <= 2.5 && totalUnits <= 2 && !hasSet && !hasLighting) {
     prepMinDays = 1;
     prepMaxDays = 1;
-    orderReason = totalUnits > 1 ? 'Fast multi-item batch' : 'Fast single print';
+    orderReason = totalUnits > 1 ? 'fast multi-item batch' : 'fast single print';
   } else if (totalPrintHours <= 8 && totalUnits <= 3) {
     prepMinDays = 1;
     prepMaxDays = 2;
     orderReason = hasLighting
-      ? 'Print + LED check & boxing'
+      ? 'print, LED check, and boxing'
       : hasSet
-        ? 'Matched batch print'
-        : 'Standard made-to-order';
+        ? 'matched batch print'
+        : 'standard made-to-order';
   } else if (totalPrintHours <= 14) {
     prepMinDays = 2;
     prepMaxDays = 3;
-    orderReason = 'Multi-hour print queue';
+    orderReason = 'multi-hour print queue';
   } else if (totalPrintHours <= 22) {
     prepMinDays = 3;
     prepMaxDays = 4;
-    orderReason = 'Large multi-piece batch';
+    orderReason = 'large multi-piece batch';
   } else {
     prepMinDays = 4;
     prepMaxDays = Math.min(7, Math.ceil(totalPrintHours / 11) + 2);
-    orderReason = 'Extended studio print run';
+    orderReason = 'extended studio print run';
   }
 
   const loc = classifyLocation(location);

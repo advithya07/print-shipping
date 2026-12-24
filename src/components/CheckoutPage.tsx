@@ -646,7 +646,7 @@ export function CheckoutPage({
                           </p>
                           <p className="mt-1 tabular-nums text-[13px] text-[#525252]">
                             Print &amp; pack: {delivery.dispatchWindowLabel} ({delivery.totalPrintHours} hrs,{' '}
-                            {delivery.orderReason.toLowerCase()}) · Transit: {delivery.transitWindowLabel} to{' '}
+                            {delivery.orderReason}) · Transit: {delivery.transitWindowLabel} to{' '}
                             {delivery.locationLabel}
                           </p>
                         </dd>
@@ -1136,14 +1136,20 @@ export function CheckoutPage({
                 <div className="mt-2 grid grid-cols-2 gap-3 text-[12px] leading-snug text-[#525252]">
                   <div>
                     <span className="font-medium text-[#111111]">Print &amp; pack</span>
-                    <span className="block tabular-nums">
-                      {delivery.dispatchWindowLabel} ({delivery.totalPrintHours} hrs)
+                    <span className="block tabular-nums text-[#4e4e4e]">
+                      {delivery.dispatchWindowLabel}
+                    </span>
+                    <span className="block tabular-nums text-[#666666]">
+                      {delivery.totalPrintHours} hrs print time
                     </span>
                   </div>
                   <div className="text-right">
                     <span className="font-medium text-[#111111]">Courier transit</span>
-                    <span className="block tabular-nums">
-                      {delivery.transitWindowLabel} · {delivery.locationLabel}
+                    <span className="block tabular-nums text-[#4e4e4e]">
+                      {delivery.transitWindowLabel}
+                    </span>
+                    <span className="block text-[#666666]">
+                      {delivery.locationLabel}
                     </span>
                   </div>
                 </div>
@@ -1166,7 +1172,7 @@ export function CheckoutPage({
                 )}
 
                 <p className="mt-2 text-[11px] leading-[1.45] text-[#666666]">
-                  Mon to Sat working days. Estimate reflects {delivery.orderReason.toLowerCase()} and destination zone.
+                  Mon to Sat working days. Estimate reflects {delivery.orderReason} and destination zone.
                 </p>
               </div>
 
