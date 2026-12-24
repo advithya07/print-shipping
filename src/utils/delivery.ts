@@ -297,7 +297,7 @@ function classifyLocation(location: {
     if (METRO_PIN_PREFIX_3[p3]) {
       return {
         tier: 'metro',
-        label: `${METRO_PIN_PREFIX_3[p3]} metro`,
+        label: METRO_PIN_PREFIX_3[p3],
         source: 'pincode',
         minDays: 2,
         maxDays: 3,
@@ -328,7 +328,7 @@ function classifyLocation(location: {
     if (metro) {
       return {
         tier: 'metro',
-        label: `${metro.label} metro`,
+        label: metro.label,
         source: 'city',
         minDays: 2,
         maxDays: 3,
