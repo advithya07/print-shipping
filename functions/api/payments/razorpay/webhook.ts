@@ -5,6 +5,7 @@ import {
   hmacSha256Hex,
   timingSafeEqualHex,
 } from '../../_lib/order-helpers';
+import { syncOrderToShopify } from '../../_lib/shopify';
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const webhookSecret = env.RAZORPAY_WEBHOOK_SECRET?.trim() || '';
@@ -53,13 +54,16 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   }
 
   const orderRow = await env.DB.prepare(
-    'SELECT id, user_id, payment_status FROM orders WHERE razorpay_order_id = ? LIMIT 1'
+    'SELECT id, user_id, payment_status, shopify_order_id FROM orders WHERE razorpay_order_id = ? LIMIT 1'
   )
     .bind(rzpOrderId)
-    .first<{ id: string; user_id: string | null; payment_status: string }>();
+    .first<{ id: string; user_id: string | null; payment_status: string; shopify_order_id: string | null }>();
 
   if (!orderRow) return json({ ok: true, ignored: 'order_not_found' });
   if (orderRow.payment_status === 'paid' || orderRow.payment_status === 'paid_stock_review') {
+    if (!orderRow.shopify_order_id) {
+      await syncOrderToShopify(env, orderRow.id);
+    }
     return json({ ok: true, alreadyPaid: true });
   }
 
@@ -94,6 +98,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     updateStmts.push(env.DB.prepare('DELETE FROM cart_items WHERE user_id = ?').bind(orderRow.user_id));
   }
   await env.DB.batch(updateStmts);
+  const shopifySync = await syncOrderToShopify(env, orderRow.id);
 
-  return json({ ok: true, paymentStatus: finalStatus });
+  return json({ ok: true, paymentStatus: finalStatus, shopifySync: shopifySync.skipped ? undefined : shopifySync });
 };

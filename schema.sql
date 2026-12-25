@@ -136,6 +136,11 @@ CREATE TABLE IF NOT EXISTS orders (
   razorpay_payment_id TEXT,
   razorpay_signature TEXT,
   paid_at TEXT,
+  shopify_order_id TEXT,
+  shopify_order_name TEXT,
+  shopify_sync_status TEXT DEFAULT 'pending',
+  shopify_sync_error TEXT,
+  shopify_synced_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now')),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL

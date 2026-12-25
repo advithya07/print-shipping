@@ -177,7 +177,14 @@ export const api = {
       body: JSON.stringify({ email }),
     }),
 
-  getAdminOrders: () => request<{ orders: AdminOrder[]; quotes: AdminQuote[] }>('/api/admin/orders'),
+  getAdminOrders: () =>
+    request<{ shopifyConfigured?: boolean; orders: AdminOrder[]; quotes: AdminQuote[] }>('/api/admin/orders'),
+
+  syncOrderToShopify: (id: string) =>
+    request<{ ok: boolean; shopifyOrderId?: string; shopifyOrderName?: string }>(
+      `/api/admin/orders/${encodeURIComponent(id)}/shopify-sync`,
+      { method: 'POST' }
+    ),
 
   updateOrderStatus: (id: string, status: string, note?: string) =>
     request<{ ok: boolean; status: string }>(`/api/admin/orders/${encodeURIComponent(id)}`, {

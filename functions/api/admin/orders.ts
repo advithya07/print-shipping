@@ -1,6 +1,7 @@
 import type { Env } from '../_lib/db';
 import { getCurrentUser } from '../_lib/auth';
 import { forbidden, json, safeJsonParse, unauthorized } from '../_lib/db';
+import { isShopifyConfigured } from '../_lib/shopify';
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const user = await getCurrentUser(request, env);
@@ -27,6 +28,10 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     paymentStatus: String(row.payment_status),
     totalInr: Number(row.total_inr),
     shippingAddress: safeJsonParse(String(row.shipping_address_json || '{}'), {}),
+    shopifyOrderId: row.shopify_order_id ? String(row.shopify_order_id) : null,
+    shopifyOrderName: row.shopify_order_name ? String(row.shopify_order_name) : null,
+    shopifySyncStatus: row.shopify_sync_status ? String(row.shopify_sync_status) : 'pending',
+    shopifySyncError: row.shopify_sync_error ? String(row.shopify_sync_error) : null,
     createdAt: String(row.created_at),
   }));
 
@@ -35,6 +40,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   ).all<Record<string, unknown>>();
 
   return json({
+    shopifyConfigured: isShopifyConfigured(env),
     orders,
     quotes: (quotesRes.results || []).map((q) => ({
       id: String(q.id),

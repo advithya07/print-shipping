@@ -64,6 +64,9 @@ export function AccountDrawer({
   const [quotes, setQuotes] = useState<CustomQuote[]>([]);
   const [adminOrders, setAdminOrders] = useState<AdminOrder[]>([]);
   const [adminQuotes, setAdminQuotes] = useState<AdminQuote[]>([]);
+  const [shopifyConfigured, setShopifyConfigured] = useState(false);
+  const [syncingOrderId, setSyncingOrderId] = useState<string | null>(null);
+  const [syncMsg, setSyncMsg] = useState<string | null>(null);
   const [loadingTab, setLoadingTab] = useState(false);
 
   const [newAddr, setNewAddr] = useState({
@@ -110,6 +113,7 @@ export function AccountDrawer({
           const data = await api.getAdminOrders();
           setAdminOrders(data.orders);
           setAdminQuotes(data.quotes);
+          setShopifyConfigured(Boolean(data.shopifyConfigured));
         }
       } catch {
         // Silent per tab
@@ -200,6 +204,32 @@ export function AccountDrawer({
   const handleAdminStatus = async (orderId: string, status: string) => {
     await api.updateOrderStatus(orderId, status);
     setAdminOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status } : o)));
+  };
+
+  const handleShopifySync = async (orderId: string) => {
+    setSyncMsg(null);
+    setSyncingOrderId(orderId);
+    try {
+      const res = await api.syncOrderToShopify(orderId);
+      setAdminOrders((prev) =>
+        prev.map((o) =>
+          o.id === orderId
+            ? {
+                ...o,
+                shopifyOrderId: res.shopifyOrderId || o.shopifyOrderId,
+                shopifyOrderName: res.shopifyOrderName || o.shopifyOrderName,
+                shopifySyncStatus: 'synced',
+                shopifySyncError: null,
+              }
+            : o
+        )
+      );
+      setSyncMsg(res.shopifyOrderName ? `Synced to Shopify as ${res.shopifyOrderName}.` : 'Synced to Shopify.');
+    } catch (err) {
+      setSyncMsg(err instanceof Error ? err.message : 'Shopify sync failed.');
+    } finally {
+      setSyncingOrderId(null);
+    }
   };
 
   return (
@@ -540,9 +570,15 @@ export function AccountDrawer({
               ) : (
                 <div className="space-y-6">
                   <div>
-                    <h3 className="text-[13px] font-bold uppercase tracking-[0.05em] text-[#111111]">
-                      Incoming Orders ({adminOrders.length})
-                    </h3>
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-[13px] font-bold uppercase tracking-[0.05em] text-[#111111]">
+                        Incoming Orders ({adminOrders.length})
+                      </h3>
+                      <span className="text-[11px] font-medium text-[#525252]">
+                        {shopifyConfigured ? 'Shopify sync active' : 'Shopify not linked yet'}
+                      </span>
+                    </div>
+                    {syncMsg && <p className="mt-2 text-[12px] text-[#111111]">{syncMsg}</p>}
                     <div className="mt-3 space-y-3">
                       {adminOrders.map((o) => (
                         <div key={o.id} className="rounded-[10px] border border-[rgba(30,30,30,0.12)] bg-white p-3.5 text-[13px]">
@@ -551,15 +587,34 @@ export function AccountDrawer({
                             <span className="tabular-nums">{formatInr(o.totalInr)}</span>
                           </div>
                           <p className="text-[#525252]">{o.customerName} · {o.shippingAddress.city || ''}</p>
-                          <select
-                            value={o.status}
-                            onChange={(e) => handleAdminStatus(o.id, e.target.value)}
-                            className="mt-2 h-8 rounded-full border border-[rgba(30,30,30,0.2)] px-3 text-[12px]"
-                          >
-                            {['placed', 'printing', 'packed', 'shipped', 'delivered', 'cancelled'].map((s) => (
-                              <option key={s} value={s}>{statusLabel(s)}</option>
-                            ))}
-                          </select>
+                          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                            <select
+                              value={o.status}
+                              onChange={(e) => handleAdminStatus(o.id, e.target.value)}
+                              className="h-8 rounded-full border border-[rgba(30,30,30,0.2)] px-3 text-[12px]"
+                            >
+                              {['placed', 'printing', 'packed', 'shipped', 'delivered', 'cancelled'].map((s) => (
+                                <option key={s} value={s}>{statusLabel(s)}</option>
+                              ))}
+                            </select>
+                            {o.shopifyOrderName ? (
+                              <span className="text-[12px] font-medium text-[#111111]">
+                                Shopify {o.shopifyOrderName}
+                              </span>
+                            ) : shopifyConfigured && (o.paymentStatus === 'paid' || o.paymentStatus === 'paid_stock_review') ? (
+                              <button
+                                type="button"
+                                disabled={syncingOrderId === o.id}
+                                onClick={() => handleShopifySync(o.id)}
+                                className="h-8 cursor-pointer rounded-full border border-[#111111] px-3 text-[11px] font-bold uppercase tracking-[0.04em] text-[#111111] transition-colors hover:bg-[#111111] hover:text-[#f2f2f2] disabled:opacity-45"
+                              >
+                                {syncingOrderId === o.id ? 'Syncing...' : 'Sync to Shopify'}
+                              </button>
+                            ) : null}
+                          </div>
+                          {o.shopifySyncStatus === 'failed' && o.shopifySyncError && (
+                            <p className="mt-1.5 text-[11px] text-[#991b1b]">{o.shopifySyncError}</p>
+                          )}
                         </div>
                       ))}
                     </div>

@@ -138,6 +138,10 @@ export interface AdminOrder {
   paymentStatus: string;
   totalInr: number;
   shippingAddress: { city?: string; state?: string; pincode?: string };
+  shopifyOrderId?: string | null;
+  shopifyOrderName?: string | null;
+  shopifySyncStatus?: string;
+  shopifySyncError?: string | null;
   createdAt: string;
 }
 

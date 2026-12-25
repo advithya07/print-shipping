@@ -6,6 +6,7 @@ import {
   hmacSha256Hex,
   timingSafeEqualHex,
 } from '../../_lib/order-helpers';
+import { syncOrderToShopify } from '../../_lib/shopify';
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const user = await getCurrentUser(request, env);
@@ -97,8 +98,12 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     await env.DB.batch(updateStmts);
   }
 
+  // Mirror paid orders into Shopify Admin without ever failing payment confirmation.
+  const shopifySync = await syncOrderToShopify(env, orderId);
+
   return json({
     ok: true,
+    shopifySync: shopifySync.skipped ? undefined : shopifySync,
     order: {
       id: orderId,
       orderCode: String(orderRow.order_code),
