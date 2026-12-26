@@ -16,12 +16,6 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, params, env 
     return badRequest('Only orders not yet in printing can be cancelled.');
   }
 
-  const itemsRes = await env.DB.prepare(
-    'SELECT product_id, quantity FROM order_items WHERE order_id = ?'
-  )
-    .bind(id)
-    .all<{ product_id: string; quantity: number }>();
-
   const stmts = [
     env.DB.prepare("UPDATE orders SET status = 'cancelled', updated_at = datetime('now') WHERE id = ?").bind(id),
     env.DB.prepare('INSERT INTO order_events (id, order_id, status, note) VALUES (?, ?, ?, ?)').bind(
@@ -29,9 +23,6 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, params, env 
       id,
       'cancelled',
       'Cancelled by customer before printing began.'
-    ),
-    ...(itemsRes.results || []).map((it) =>
-      env.DB.prepare('UPDATE products SET stock = stock + ? WHERE id = ?').bind(it.quantity, it.product_id)
     ),
   ];
   await env.DB.batch(stmts);

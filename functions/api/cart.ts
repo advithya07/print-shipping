@@ -42,19 +42,18 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     const qty = Math.max(1, Math.min(20, Math.round(Number(raw.quantity) || 1)));
     if (!productId) continue;
 
-    const product = await env.DB.prepare('SELECT id, stock FROM products WHERE id = ? LIMIT 1')
+    const product = await env.DB.prepare('SELECT id FROM products WHERE id = ? LIMIT 1')
       .bind(productId)
-      .first<{ id: string; stock: number }>();
-    if (!product || product.stock <= 0) continue;
+      .first<{ id: string }>();
+    if (!product) continue;
 
-    const cappedQty = Math.min(qty, product.stock);
     await env.DB.prepare(
       `INSERT INTO cart_items (id, user_id, product_id, variant, quantity, updated_at)
        VALUES (?, ?, ?, ?, ?, datetime('now'))
        ON CONFLICT(user_id, product_id, variant)
        DO UPDATE SET quantity = MIN(20, MAX(cart_items.quantity, excluded.quantity)), updated_at = datetime('now')`
     )
-      .bind(newId('crt'), user.id, productId, variant, cappedQty)
+      .bind(newId('crt'), user.id, productId, variant, qty)
       .run();
   }
 
@@ -81,11 +80,11 @@ export const onRequestPut: PagesFunction<Env> = async ({ request, env }) => {
       .bind(user.id, productId, variant)
       .run();
   } else {
-    const product = await env.DB.prepare('SELECT stock FROM products WHERE id = ? LIMIT 1')
+    const product = await env.DB.prepare('SELECT id FROM products WHERE id = ? LIMIT 1')
       .bind(productId)
-      .first<{ stock: number }>();
+      .first<{ id: string }>();
     if (!product) return badRequest('Product not found.');
-    const cappedQty = Math.min(20, Math.min(Math.max(1, product.stock), qty));
+    const cappedQty = Math.min(20, Math.max(1, qty));
     await env.DB.prepare(
       `INSERT INTO cart_items (id, user_id, product_id, variant, quantity, updated_at)
        VALUES (?, ?, ?, ?, ?, datetime('now'))

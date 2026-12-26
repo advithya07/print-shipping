@@ -70,7 +70,7 @@ export function CartPage({
   const totalInr = netSubtotal + shippingInr;
 
   const suggestions = products
-    .filter((p) => p.stock > 0 && !items.some((i) => i.productId === p.id))
+    .filter((p) => !items.some((i) => i.productId === p.id))
     .slice(0, 3);
 
   const handleApplyPromo = async (e: React.FormEvent) => {
@@ -231,7 +231,7 @@ export function CartPage({
 
             <div className="divide-y divide-[rgba(30,30,30,0.12)] border-t border-b border-[rgba(30,30,30,0.12)]">
               {items.map((item) => {
-                const atStockLimit = item.quantity >= item.product.stock;
+                const atQtyLimit = item.quantity >= 20;
                 return (
                   <article
                     key={`${item.productId}-${item.variant}`}
@@ -264,9 +264,9 @@ export function CartPage({
                         <p className="mt-0.5 tabular-nums text-[12px] text-[#666666]">
                           {item.product.weightGrams} g · {item.product.material} · {formatInr(item.product.priceInr)} each
                         </p>
-                        {atStockLimit && (
+                        {atQtyLimit && (
                           <p className="mt-1.5 text-[12px] text-[#525252]">
-                            Max available print slots ({item.product.stock}) selected.
+                            Max 20 units per finish in one order.
                           </p>
                         )}
                       </div>
@@ -291,7 +291,7 @@ export function CartPage({
                             </span>
                             <button
                               type="button"
-                              disabled={atStockLimit}
+                              disabled={atQtyLimit}
                               onClick={() => onUpdateQty(item.productId, item.variant, item.quantity + 1)}
                               aria-label={`Increase quantity for ${item.product.name}`}
                               className="h-full w-9 cursor-pointer text-[15px] text-[#111111] transition-colors hover:bg-[rgba(17,17,17,0.06)] disabled:cursor-not-allowed disabled:opacity-35"

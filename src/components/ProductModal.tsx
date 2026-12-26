@@ -140,7 +140,7 @@ export function ProductModal({
                 <span className="text-[15px] text-[#666666] line-through">{formatInr(product.comparePriceInr)}</span>
               )}
               <span className="ml-auto text-[13px] text-[#525252]">
-                {product.stock > 0 ? `${product.stock} print slots open` : 'Currently sold out'}
+                Made to order
               </span>
             </div>
 
@@ -188,7 +188,7 @@ export function ProductModal({
                 <span className="w-7 text-center tabular-nums text-[14px] font-medium">{qty}</span>
                 <button
                   type="button"
-                  onClick={() => setQty((q) => Math.min(Math.max(1, product.stock), q + 1))}
+                  onClick={() => setQty((q) => Math.min(20, q + 1))}
                   aria-label="Increase quantity"
                   className="h-full w-10 cursor-pointer text-[18px] text-[#111111]"
                 >
@@ -198,7 +198,6 @@ export function ProductModal({
 
               <button
                 type="button"
-                disabled={product.stock <= 0}
                 onClick={() => {
                   onAddToBag(product, selectedVariant, qty);
                   onClose();
@@ -206,7 +205,7 @@ export function ProductModal({
                 className="flex h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#111111] px-6 text-[14px] font-medium text-[#f2f2f2] transition-opacity hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ShoppingBag className="h-4 w-4" />
-                <span>{product.stock <= 0 ? 'Sold Out' : `Add · ${formatInr(product.priceInr * qty)}`}</span>
+                <span>{`Add · ${formatInr(product.priceInr * qty)}`}</span>
               </button>
 
               <button

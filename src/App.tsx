@@ -100,11 +100,11 @@ export function App() {
     const mapped: CartItem[] = [];
     for (const entry of raw) {
       const prod = catalog.find((p) => p.id === entry.productId);
-      if (prod && prod.stock > 0) {
+      if (prod) {
         mapped.push({
           productId: prod.id,
           variant: entry.variant,
-          quantity: Math.min(entry.quantity, prod.stock),
+          quantity: Math.max(1, Math.min(20, entry.quantity)),
           product: prod,
         });
       }
@@ -264,7 +264,7 @@ export function App() {
 
   const handleAddToBag = async (product: Product, variant: string, quantity = 1) => {
     const existing = bag.find((i) => i.productId === product.id && i.variant === variant);
-    const nextQty = Math.min(Math.max(1, product.stock), (existing?.quantity || 0) + quantity);
+    const nextQty = Math.min(20, Math.max(1, (existing?.quantity || 0) + quantity));
 
     if (user) {
       try {
@@ -300,7 +300,7 @@ export function App() {
           ? bag.filter((i) => !(i.productId === productId && i.variant === variant))
           : bag.map((i) =>
               i.productId === productId && i.variant === variant
-                ? { ...i, quantity: Math.min(quantity, i.product.stock) }
+                ? { ...i, quantity: Math.min(20, Math.max(1, quantity)) }
                 : i
             );
       setBag(next);

@@ -90,12 +90,6 @@ export async function prepareOrderTotals(
     if (!product) {
       return { ok: false, error: 'One of the items in your bag is no longer available.' };
     }
-    if (product.stock < quantity) {
-      return {
-        ok: false,
-        error: `${product.name} has only ${product.stock} unit(s) available right now.`,
-      };
-    }
 
     subtotalInr += product.price_inr * quantity;
     verifiedItems.push({
@@ -343,8 +337,8 @@ export async function finalizeRazorpayOrderPayment(
   }
 
   try {
-    const stockRes = await decrementStockAtomically(env, params.items);
-    const finalPaymentStatus: 'paid' | 'paid_stock_review' = stockRes.ok ? 'paid' : 'paid_stock_review';
+    // Print-on-demand: items are made to order, so skip decrementing fixed stock counts.
+    const finalPaymentStatus: 'paid' = 'paid';
 
     const updateStmts = [
       env.DB.prepare(
@@ -357,7 +351,7 @@ export async function finalizeRazorpayOrderPayment(
         newId('oe'),
         params.orderId,
         'placed',
-        stockRes.ok ? params.eventNoteOk : params.eventNoteStockReview
+        params.eventNoteOk
       ),
     ];
     if (params.orderUserId) {

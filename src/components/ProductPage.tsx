@@ -28,14 +28,14 @@ export function ProductPage({ product, saved, onBack, onAdd, onWishlist }: Produ
         <div className="mt-7 flex items-baseline gap-3 border-b border-black/10 pb-6 tabular-nums">
           <span className="text-[24px] font-bold">{formatInr(product.priceInr)}</span>
           {product.comparePriceInr && <span className="text-[15px] text-[#666] line-through">{formatInr(product.comparePriceInr)}</span>}
-          <span className="ml-auto text-[13px] text-[#525252]">{product.stock > 0 ? `${product.stock} print slots open` : 'Currently sold out'}</span>
+          <span className="ml-auto text-[13px] text-[#525252]">Made to order</span>
         </div>
         <div className="mt-6">
           <p className="text-[12px] font-bold uppercase tracking-[0.08em]">Choose a finish · {variant}</p>
           <div className="mt-3 flex flex-wrap gap-2">{product.variants.map((item) => <button key={item.name} onClick={() => setVariant(item.name)} aria-pressed={variant === item.name} className={`rounded-full border px-4 py-2 text-[13px] transition-colors ${variant === item.name ? 'border-[#111] bg-[#111] text-[#f2f2f2]' : 'border-black/20 hover:border-black'}`}>{item.name}</button>)}</div>
         </div>
         <div className="mt-8 flex gap-3">
-          <button disabled={product.stock <= 0} onClick={() => onAdd(product, variant, 1)} className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-[#111] px-6 py-3.5 text-[13px] font-medium uppercase tracking-[0.06em] text-[#f2f2f2] hover:bg-[#333] disabled:opacity-40"><ShoppingBag className="h-4 w-4" /> Add to bag</button>
+          <button onClick={() => onAdd(product, variant, 1)} className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-[#111] px-6 py-3.5 text-[13px] font-medium uppercase tracking-[0.06em] text-[#f2f2f2] hover:bg-[#333] disabled:opacity-40"><ShoppingBag className="h-4 w-4" /> Add to bag</button>
           <button onClick={() => onWishlist(product.id)} aria-label={saved ? 'Remove from wishlist' : 'Save to wishlist'} className="flex h-12 w-12 items-center justify-center rounded-full border border-black/20 hover:bg-white"><Heart className={`h-4 w-4 ${saved ? 'fill-current' : ''}`} /></button>
         </div>
         <a href="/shop" className="mt-5 inline-flex items-center gap-1 self-start text-[13px] text-[#525252] underline underline-offset-4 hover:text-[#111]">Explore every edition <ArrowUpRight className="h-3.5 w-3.5" /></a>

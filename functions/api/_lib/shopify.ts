@@ -378,8 +378,7 @@ export async function syncOrderToShopify(env: Env, orderId: string): Promise<Sho
         ...(phone ? { phone } : {}),
         currency: 'INR',
         financial_status: 'paid',
-        inventory_behaviour:
-          paymentStatus === 'paid_stock_review' ? 'bypass' : 'decrement_ignoring_policy',
+        inventory_behaviour: 'bypass',
         send_receipt: Boolean(email),
         send_fulfillment_receipt: Boolean(email),
         tags: tags.join(', '),

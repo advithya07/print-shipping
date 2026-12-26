@@ -10,7 +10,6 @@ import {
   unauthorized,
 } from './_lib/db';
 import {
-  decrementStockAtomically,
   normalizePaymentMethod,
   prepareOrderTotals,
   type OrderAddressInput,
@@ -103,8 +102,6 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (!prepared.ok) return badRequest(prepared.error);
 
   const data = prepared.data;
-  const stockRes = await decrementStockAtomically(env, data.items);
-  if (!stockRes.ok) return badRequest(stockRes.error);
 
   const id = newId('ord');
   const codeStr = orderCode('PS');

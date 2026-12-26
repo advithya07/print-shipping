@@ -165,7 +165,6 @@ export function ShopCatalog({
           {filtered.map((product) => {
             const saved = wishlistIds.has(product.id);
             const firstVariant = product.variants[0]?.name || 'Default';
-            const outOfStock = product.stock <= 0;
             return (
               <article key={product.id} className="editorial-card group flex h-full flex-col">
                 <div className="relative">
@@ -226,12 +225,11 @@ export function ShopCatalog({
 
                     <button
                       type="button"
-                      disabled={outOfStock}
                       onClick={() => onQuickAdd(product, firstVariant)}
                       className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#1e1e1e] px-3.5 py-1.5 text-[12px] font-medium uppercase tracking-[0.04em] text-[#111111] transition-colors duration-150 hover:bg-[#111111] hover:text-[#f2f2f2] disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <Plus className="h-3.5 w-3.5" />
-                      <span>{outOfStock ? 'Sold Out' : 'Bag'}</span>
+                      <span>Bag</span>
                     </button>
                   </div>
                 </div>
