@@ -9,7 +9,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (!code) return badRequest('Enter a promo code.');
 
   const promo = await env.DB.prepare(
-    'SELECT code, discount_type, value, min_order_inr, active, first_order_only, description FROM promo_codes WHERE code = ? LIMIT 1'
+    'SELECT code, discount_type, value, min_order_inr, active, first_order_only, description, fixed_total_inr FROM promo_codes WHERE code = ? LIMIT 1'
   )
     .bind(code)
     .first<{
@@ -20,6 +20,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       active: number;
       first_order_only: number;
       description: string;
+      fixed_total_inr: number | null;
     }>();
 
   if (!promo || !promo.active) return badRequest('Promo code not found or expired.');
@@ -40,16 +41,21 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     }
   }
 
+  const hasFixedTotal = promo.fixed_total_inr != null && Number(promo.fixed_total_inr) > 0;
+  const fixedTotalInr = hasFixedTotal ? Math.round(Number(promo.fixed_total_inr)) : null;
   const discountInr =
-    promo.discount_type === 'percent'
-      ? Math.round((subtotal * promo.value) / 100)
-      : Math.min(subtotal, promo.value);
+    fixedTotalInr != null
+      ? Math.max(0, subtotal - fixedTotalInr)
+      : promo.discount_type === 'percent'
+        ? Math.round((subtotal * promo.value) / 100)
+        : Math.min(subtotal, promo.value);
 
   return json({
     promo: {
       code: promo.code,
       discountInr,
       description: promo.description,
+      ...(fixedTotalInr != null ? { fixedTotalInr, freeShipping: true } : {}),
     },
   });
 };

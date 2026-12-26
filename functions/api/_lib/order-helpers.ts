@@ -110,10 +110,11 @@ export async function prepareOrderTotals(
 
   let appliedPromo: string | null = null;
   let discountInr = 0;
+  let fixedTotalInr: number | null = null;
   const code = String(promoCode || '').trim().toUpperCase();
   if (code) {
     const promo = await env.DB.prepare(
-      'SELECT code, discount_type, value, min_order_inr, active, first_order_only FROM promo_codes WHERE code = ? LIMIT 1'
+      'SELECT code, discount_type, value, min_order_inr, active, first_order_only, fixed_total_inr FROM promo_codes WHERE code = ? LIMIT 1'
     )
       .bind(code)
       .first<{
@@ -123,6 +124,7 @@ export async function prepareOrderTotals(
         min_order_inr: number;
         active: number;
         first_order_only: number;
+        fixed_total_inr: number | null;
       }>();
     if (promo && promo.active && subtotalInr >= promo.min_order_inr) {
       let eligible = true;
@@ -142,16 +144,27 @@ export async function prepareOrderTotals(
       }
       if (eligible) {
         appliedPromo = promo.code;
-        discountInr =
-          promo.discount_type === 'percent'
-            ? Math.round((subtotalInr * promo.value) / 100)
-            : Math.min(subtotalInr, promo.value);
+        if (promo.fixed_total_inr != null && Number(promo.fixed_total_inr) > 0) {
+          fixedTotalInr = Math.round(Number(promo.fixed_total_inr));
+          discountInr = Math.max(0, subtotalInr - fixedTotalInr);
+        } else {
+          discountInr =
+            promo.discount_type === 'percent'
+              ? Math.round((subtotalInr * promo.value) / 100)
+              : Math.min(subtotalInr, promo.value);
+        }
       }
     }
   }
 
-  const netSubtotal = Math.max(0, subtotalInr - discountInr);
-  const { shippingInr, codFeeInr } = calculateShipping(netSubtotal, paymentMethod);
+  const netSubtotal =
+    fixedTotalInr != null
+      ? Math.min(subtotalInr, fixedTotalInr)
+      : Math.max(0, subtotalInr - discountInr);
+  const { shippingInr, codFeeInr } =
+    fixedTotalInr != null
+      ? { shippingInr: 0, codFeeInr: 0 }
+      : calculateShipping(netSubtotal, paymentMethod);
   const totalInr = netSubtotal + shippingInr + codFeeInr;
 
   return {

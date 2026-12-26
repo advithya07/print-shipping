@@ -112,7 +112,8 @@ CREATE TABLE IF NOT EXISTS promo_codes (
   min_order_inr INTEGER NOT NULL DEFAULT 0,
   active INTEGER NOT NULL DEFAULT 1,
   first_order_only INTEGER NOT NULL DEFAULT 0,
-  description TEXT NOT NULL
+  description TEXT NOT NULL,
+  fixed_total_inr INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS orders (

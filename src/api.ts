@@ -87,7 +87,15 @@ export const api = {
     request<{ ok: boolean }>(`/api/addresses/${encodeURIComponent(id)}`, { method: 'PATCH' }),
 
   validatePromo: (code: string, subtotalInr: number) =>
-    request<{ promo: { code: string; discountInr: number; description: string } }>('/api/promo', {
+    request<{
+      promo: {
+        code: string;
+        discountInr: number;
+        description: string;
+        fixedTotalInr?: number | null;
+        freeShipping?: boolean;
+      };
+    }>('/api/promo', {
       method: 'POST',
       body: JSON.stringify({ code, subtotalInr }),
     }),

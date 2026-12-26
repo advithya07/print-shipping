@@ -12,8 +12,22 @@ import {
 interface CartPageProps {
   items: CartItem[];
   products: Product[];
-  promo: { code: string; discountInr: number; description: string } | null;
-  onSetPromo: (promo: { code: string; discountInr: number; description: string } | null) => void;
+  promo: {
+    code: string;
+    discountInr: number;
+    description: string;
+    fixedTotalInr?: number | null;
+    freeShipping?: boolean;
+  } | null;
+  onSetPromo: (
+    promo: {
+      code: string;
+      discountInr: number;
+      description: string;
+      fixedTotalInr?: number | null;
+      freeShipping?: boolean;
+    } | null
+  ) => void;
   onUpdateQty: (productId: string, variant: string, quantity: number) => void;
   onOpenProduct: (product: Product) => void;
   onQuickAdd: (product: Product, variant: string) => void;
@@ -38,9 +52,19 @@ export function CartPage({
 
   const itemCount = items.reduce((sum, i) => sum + i.quantity, 0);
   const subtotal = items.reduce((sum, i) => sum + i.product.priceInr * i.quantity, 0);
-  const discount = promo ? Math.min(subtotal, promo.discountInr) : 0;
-  const netSubtotal = Math.max(0, subtotal - discount);
-  const { shippingInr } = calculateShipping(netSubtotal, 'upi');
+  const hasFixedTotal = promo?.fixedTotalInr != null && promo.fixedTotalInr > 0;
+  const discount = hasFixedTotal
+    ? Math.max(0, subtotal - (promo.fixedTotalInr as number))
+    : promo
+      ? Math.min(subtotal, promo.discountInr)
+      : 0;
+  const netSubtotal = hasFixedTotal
+    ? Math.min(subtotal, promo.fixedTotalInr as number)
+    : Math.max(0, subtotal - discount);
+  const { shippingInr } =
+    hasFixedTotal || promo?.freeShipping
+      ? { shippingInr: 0 }
+      : calculateShipping(netSubtotal, 'upi');
   const remainingForFree = Math.max(0, SHIPPING_FREE_THRESHOLD_INR - netSubtotal);
   const progressPct = Math.min(100, (netSubtotal / SHIPPING_FREE_THRESHOLD_INR) * 100);
   const totalInr = netSubtotal + shippingInr;

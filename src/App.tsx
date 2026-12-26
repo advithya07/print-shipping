@@ -64,7 +64,13 @@ export function App() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [bag, setBag] = useState<CartItem[]>([]);
   const [wishlistIds, setWishlistIds] = useState<Set<string>>(new Set());
-  const [promo, setPromo] = useState<{ code: string; discountInr: number; description: string } | null>(null);
+  const [promo, setPromo] = useState<{
+    code: string;
+    discountInr: number;
+    description: string;
+    fixedTotalInr?: number | null;
+    freeShipping?: boolean;
+  } | null>(null);
 
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [accountOpen, setAccountOpen] = useState(false);

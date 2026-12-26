@@ -10,8 +10,22 @@ interface CheckoutPageProps {
   user: User | null;
   googleEnabled?: boolean;
   items: CartItem[];
-  promo: { code: string; discountInr: number; description: string } | null;
-  onSetPromo: (promo: { code: string; discountInr: number; description: string } | null) => void;
+  promo: {
+    code: string;
+    discountInr: number;
+    description: string;
+    fixedTotalInr?: number | null;
+    freeShipping?: boolean;
+  } | null;
+  onSetPromo: (
+    promo: {
+      code: string;
+      discountInr: number;
+      description: string;
+      fixedTotalInr?: number | null;
+      freeShipping?: boolean;
+    } | null
+  ) => void;
   onBackToBag: () => void;
   onContinueShopping: () => void;
   onNavigate: (path: string) => void;
@@ -120,9 +134,19 @@ export function CheckoutPage({
 
   const itemCount = items.reduce((sum, i) => sum + i.quantity, 0);
   const subtotal = items.reduce((sum, i) => sum + i.product.priceInr * i.quantity, 0);
-  const discount = promo ? Math.min(subtotal, promo.discountInr) : 0;
-  const netSubtotal = Math.max(0, subtotal - discount);
-  const { shippingInr, codFeeInr } = calculateShipping(netSubtotal, paymentMethod);
+  const hasFixedTotal = promo?.fixedTotalInr != null && promo.fixedTotalInr > 0;
+  const discount = hasFixedTotal
+    ? Math.max(0, subtotal - (promo.fixedTotalInr as number))
+    : promo
+      ? Math.min(subtotal, promo.discountInr)
+      : 0;
+  const netSubtotal = hasFixedTotal
+    ? Math.min(subtotal, promo.fixedTotalInr as number)
+    : Math.max(0, subtotal - discount);
+  const { shippingInr, codFeeInr } =
+    hasFixedTotal || promo?.freeShipping
+      ? { shippingInr: 0, codFeeInr: 0 }
+      : calculateShipping(netSubtotal, paymentMethod);
   const totalInr = netSubtotal + shippingInr + codFeeInr;
   const selectedSavedAddr = user ? addresses.find((a) => a.id === selectedAddressId) : undefined;
   const liveLocation = selectedSavedAddr
