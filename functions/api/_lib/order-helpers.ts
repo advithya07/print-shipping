@@ -1,5 +1,5 @@
 import type { Env } from './db';
-import { calculateShipping, isValidPincode } from './db';
+import { calculateShipping, isValidPincode, newId } from './db';
 
 export interface OrderAddressInput {
   recipientName?: string;
@@ -234,4 +234,146 @@ export async function decrementStockAtomically(
     decremented.push({ productId: item.productId, quantity: item.quantity });
   }
   return { ok: true };
+}
+
+export interface RazorpayApiVerifyResult {
+  ok: true;
+  paymentId: string;
+  orderId: string;
+  amountPaise: number;
+  currency: string;
+  method: string;
+}
+
+export async function verifyRazorpayPaymentViaApi(
+  env: Env,
+  params: { expectedOrderId: string; paymentId: string; expectedAmountPaise: number }
+): Promise<RazorpayApiVerifyResult | { ok: false; reason: string; status?: number }> {
+  const keyId = env.RAZORPAY_KEY_ID?.trim() || '';
+  const keySecret = env.RAZORPAY_KEY_SECRET?.trim() || '';
+  if (!keyId || !keySecret) {
+    return { ok: false, reason: 'missing_razorpay_credentials' };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10_000);
+  try {
+    const authHeader = `Basic ${btoa(`${keyId}:${keySecret}`)}`;
+    const res = await fetch(
+      `https://api.razorpay.com/v1/payments/${encodeURIComponent(params.paymentId)}`,
+      {
+        method: 'GET',
+        headers: { Authorization: authHeader },
+        signal: controller.signal,
+      }
+    );
+
+    if (!res.ok) {
+      return { ok: false, reason: `razorpay_api_http_${res.status}`, status: res.status };
+    }
+
+    const payment = (await res.json().catch(() => ({}))) as {
+      id?: string;
+      order_id?: string;
+      status?: string;
+      captured?: boolean;
+      amount?: number;
+      currency?: string;
+      method?: string;
+    };
+
+    if (payment.id !== params.paymentId) {
+      return { ok: false, reason: 'payment_id_mismatch' };
+    }
+    if (payment.order_id !== params.expectedOrderId) {
+      return { ok: false, reason: 'order_id_mismatch' };
+    }
+    if (String(payment.currency || '').toUpperCase() !== 'INR') {
+      return { ok: false, reason: 'currency_mismatch' };
+    }
+    if (Math.round(Number(payment.amount)) !== Math.round(params.expectedAmountPaise)) {
+      return { ok: false, reason: 'amount_mismatch' };
+    }
+    if (payment.status !== 'captured' || payment.captured === false) {
+      return { ok: false, reason: `payment_status_${String(payment.status || 'unknown')}` };
+    }
+
+    return {
+      ok: true,
+      paymentId: payment.id,
+      orderId: payment.order_id,
+      amountPaise: Math.round(Number(payment.amount)),
+      currency: String(payment.currency).toUpperCase(),
+      method: String(payment.method || ''),
+    };
+  } catch (err) {
+    return { ok: false, reason: err instanceof Error ? err.message : 'razorpay_api_error' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function finalizeRazorpayOrderPayment(
+  env: Env,
+  params: {
+    orderId: string;
+    orderUserId: string | null;
+    items: { productId: string; productName: string; quantity: number }[];
+    rzpPaymentId: string;
+    rzpSignature: string | null;
+    eventNoteOk: string;
+    eventNoteStockReview: string;
+  }
+): Promise<{ claimed: true; paymentStatus: 'paid' | 'paid_stock_review' } | { claimed: false; paymentStatus: string }> {
+  const claim = await env.DB.prepare(
+    `UPDATE orders
+     SET payment_status = 'verifying_razorpay',
+         razorpay_payment_id = COALESCE(NULLIF(razorpay_payment_id, ''), ?),
+         updated_at = datetime('now')
+     WHERE id = ? AND payment_status = 'pending_razorpay'`
+  )
+    .bind(params.rzpPaymentId, params.orderId)
+    .run();
+
+  if ((claim.meta?.changes ?? 0) === 0) {
+    const latest = await env.DB.prepare('SELECT payment_status FROM orders WHERE id = ? LIMIT 1')
+      .bind(params.orderId)
+      .first<{ payment_status: string }>();
+    return { claimed: false, paymentStatus: String(latest?.payment_status || '') };
+  }
+
+  try {
+    const stockRes = await decrementStockAtomically(env, params.items);
+    const finalPaymentStatus: 'paid' | 'paid_stock_review' = stockRes.ok ? 'paid' : 'paid_stock_review';
+
+    const updateStmts = [
+      env.DB.prepare(
+        `UPDATE orders
+         SET payment_status = ?, razorpay_payment_id = ?, razorpay_signature = ?,
+             paid_at = datetime('now'), updated_at = datetime('now')
+         WHERE id = ?`
+      ).bind(finalPaymentStatus, params.rzpPaymentId, params.rzpSignature, params.orderId),
+      env.DB.prepare('INSERT INTO order_events (id, order_id, status, note) VALUES (?, ?, ?, ?)').bind(
+        newId('oe'),
+        params.orderId,
+        'placed',
+        stockRes.ok ? params.eventNoteOk : params.eventNoteStockReview
+      ),
+    ];
+    if (params.orderUserId) {
+      updateStmts.push(env.DB.prepare('DELETE FROM cart_items WHERE user_id = ?').bind(params.orderUserId));
+    }
+    await env.DB.batch(updateStmts);
+    return { claimed: true, paymentStatus: finalPaymentStatus };
+  } catch (err) {
+    await env.DB.prepare(
+      `UPDATE orders
+       SET payment_status = 'pending_razorpay', updated_at = datetime('now')
+       WHERE id = ? AND payment_status = 'verifying_razorpay'`
+    )
+      .bind(params.orderId)
+      .run()
+      .catch(() => {});
+    throw err;
+  }
 }

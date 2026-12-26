@@ -1,7 +1,7 @@
 import type { Env } from '../../_lib/db';
-import { json, newId } from '../../_lib/db';
+import { json } from '../../_lib/db';
 import {
-  decrementStockAtomically,
+  finalizeRazorpayOrderPayment,
   hmacSha256Hex,
   timingSafeEqualHex,
 } from '../../_lib/order-helpers';
@@ -32,6 +32,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
           id?: string;
           order_id?: string;
           status?: string;
+          amount?: number;
+          currency?: string;
         };
       };
     };
@@ -54,12 +56,35 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   }
 
   const orderRow = await env.DB.prepare(
-    'SELECT id, user_id, payment_status, shopify_order_id FROM orders WHERE razorpay_order_id = ? LIMIT 1'
+    'SELECT id, user_id, payment_status, total_inr, shopify_order_id FROM orders WHERE razorpay_order_id = ? LIMIT 1'
   )
     .bind(rzpOrderId)
-    .first<{ id: string; user_id: string | null; payment_status: string; shopify_order_id: string | null }>();
+    .first<{
+      id: string;
+      user_id: string | null;
+      payment_status: string;
+      total_inr: number;
+      shopify_order_id: string | null;
+    }>();
 
   if (!orderRow) return json({ ok: true, ignored: 'order_not_found' });
+
+  const expectedPaise = Math.round(Number(orderRow.total_inr) * 100);
+  if (
+    payment?.currency &&
+    String(payment.currency).toUpperCase() !== 'INR'
+  ) {
+    console.warn('Razorpay webhook currency mismatch', { rzpOrderId, rzpPaymentId, currency: payment.currency });
+    return json({ ok: false, error: 'Currency mismatch.' }, 400);
+  }
+  if (
+    payment?.amount != null &&
+    Math.round(Number(payment.amount)) !== expectedPaise
+  ) {
+    console.warn('Razorpay webhook amount mismatch', { rzpOrderId, rzpPaymentId, amount: payment.amount, expectedPaise });
+    return json({ ok: false, error: 'Amount mismatch.' }, 400);
+  }
+
   if (orderRow.payment_status === 'paid' || orderRow.payment_status === 'paid_stock_review') {
     if (!orderRow.shopify_order_id) {
       await syncOrderToShopify(env, orderRow.id);
@@ -76,29 +101,31 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     quantity: Number(i.quantity),
   }));
 
-  const stockRes = await decrementStockAtomically(env, items);
-  const finalStatus = stockRes.ok ? 'paid' : 'paid_stock_review';
+  const finalized = await finalizeRazorpayOrderPayment(env, {
+    orderId: orderRow.id,
+    orderUserId: orderRow.user_id,
+    items,
+    rzpPaymentId,
+    rzpSignature: null,
+    eventNoteOk: `Payment captured via Razorpay webhook (${rzpPaymentId}).`,
+    eventNoteStockReview: `Payment captured via Razorpay webhook (${rzpPaymentId}), flagged for studio stock review.`,
+  });
 
-  const updateStmts = [
-    env.DB.prepare(
-      `UPDATE orders
-       SET payment_status = ?, razorpay_payment_id = ?, paid_at = datetime('now'), updated_at = datetime('now')
-       WHERE id = ?`
-    ).bind(finalStatus, rzpPaymentId, orderRow.id),
-    env.DB.prepare('INSERT INTO order_events (id, order_id, status, note) VALUES (?, ?, ?, ?)').bind(
-      newId('oe'),
-      orderRow.id,
-      'placed',
-      stockRes.ok
-        ? `Payment captured via Razorpay webhook (${rzpPaymentId}).`
-        : `Payment captured via Razorpay webhook (${rzpPaymentId}), flagged for studio stock review.`
-    ),
-  ];
-  if (orderRow.user_id) {
-    updateStmts.push(env.DB.prepare('DELETE FROM cart_items WHERE user_id = ?').bind(orderRow.user_id));
+  if (!finalized.claimed) {
+    if (
+      (finalized.paymentStatus === 'paid' || finalized.paymentStatus === 'paid_stock_review') &&
+      !orderRow.shopify_order_id
+    ) {
+      await syncOrderToShopify(env, orderRow.id);
+    }
+    return json({ ok: true, alreadyPaid: true, paymentStatus: finalized.paymentStatus });
   }
-  await env.DB.batch(updateStmts);
+
   const shopifySync = await syncOrderToShopify(env, orderRow.id);
 
-  return json({ ok: true, paymentStatus: finalStatus, shopifySync: shopifySync.skipped ? undefined : shopifySync });
+  return json({
+    ok: true,
+    paymentStatus: finalized.paymentStatus,
+    shopifySync: shopifySync.skipped ? undefined : shopifySync,
+  });
 };

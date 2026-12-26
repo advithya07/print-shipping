@@ -1,10 +1,11 @@
 import type { Env } from '../../_lib/db';
 import { getCurrentUser } from '../../_lib/auth';
-import { badRequest, json, newId, notFound, safeJsonParse, unauthorized } from '../../_lib/db';
+import { badRequest, json, notFound, safeJsonParse, unauthorized } from '../../_lib/db';
 import {
-  decrementStockAtomically,
+  finalizeRazorpayOrderPayment,
   hmacSha256Hex,
   timingSafeEqualHex,
+  verifyRazorpayPaymentViaApi,
 } from '../../_lib/order-helpers';
 import { syncOrderToShopify } from '../../_lib/shopify';
 
@@ -28,7 +29,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const rzpPaymentId = String(body.razorpayPaymentId || '').trim();
   const rzpSignature = String(body.razorpaySignature || '').trim().toLowerCase();
 
-  if (!orderId || !rzpPaymentId || !rzpSignature) {
+  if (!orderId || !rzpPaymentId) {
     return badRequest('Missing payment verification fields.');
   }
 
@@ -52,9 +53,55 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     return badRequest('Payment order reference does not match.');
   }
 
-  const expectedSig = await hmacSha256Hex(keySecret, `${storedRzpOrderId}|${rzpPaymentId}`);
-  if (!timingSafeEqualHex(expectedSig, rzpSignature)) {
-    return json({ error: 'Payment signature could not be verified. Contact studio support if charged.' }, 400);
+  const expectedAmountPaise = Math.round(Number(orderRow.total_inr) * 100);
+  let verifiedVia: 'signature' | 'api_fallback' | null = null;
+
+  if (rzpSignature) {
+    const expectedSig = await hmacSha256Hex(keySecret, `${storedRzpOrderId}|${rzpPaymentId}`);
+    if (timingSafeEqualHex(expectedSig, rzpSignature)) {
+      verifiedVia = 'signature';
+    } else {
+      console.warn('Razorpay signature mismatch; trying server-side API check', {
+        orderId,
+        orderCode: String(orderRow.order_code || ''),
+        storedRzpOrderId,
+        hasClientOrderId: Boolean(rzpOrderId),
+        rzpPaymentId,
+        sigLen: rzpSignature.length,
+        sigIsHex: /^[0-9a-f]+$/.test(rzpSignature),
+      });
+    }
+  } else {
+    console.warn('Razorpay signature missing; trying server-side API check', {
+      orderId,
+      orderCode: String(orderRow.order_code || ''),
+      storedRzpOrderId,
+      rzpPaymentId,
+    });
+  }
+
+  if (!verifiedVia) {
+    const apiCheck = await verifyRazorpayPaymentViaApi(env, {
+      expectedOrderId: storedRzpOrderId,
+      paymentId: rzpPaymentId,
+      expectedAmountPaise,
+    });
+    if (!apiCheck.ok) {
+      console.warn('Razorpay server-side API fallback rejected payment', {
+        orderId,
+        storedRzpOrderId,
+        rzpPaymentId,
+        reason: apiCheck.reason,
+      });
+      return json(
+        {
+          error:
+            'Payment could not be verified yet. If money was deducted, do not pay again and contact studio support with your payment ID.',
+        },
+        400
+      );
+    }
+    verifiedVia = 'api_fallback';
   }
 
   const itemsRes = await env.DB.prepare('SELECT * FROM order_items WHERE order_id = ?')
@@ -71,31 +118,51 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
   const currentPaymentStatus = String(orderRow.payment_status || '');
   let finalPaymentStatus = currentPaymentStatus;
+  let storedPaymentId = orderRow.razorpay_payment_id ? String(orderRow.razorpay_payment_id) : rzpPaymentId;
 
   if (currentPaymentStatus !== 'paid' && currentPaymentStatus !== 'paid_stock_review') {
-    const stockRes = await decrementStockAtomically(env, items);
-    finalPaymentStatus = stockRes.ok ? 'paid' : 'paid_stock_review';
-
-    const updateStmts = [
-      env.DB.prepare(
-        `UPDATE orders
-         SET payment_status = ?, razorpay_payment_id = ?, razorpay_signature = ?,
-             paid_at = datetime('now'), updated_at = datetime('now')
-         WHERE id = ?`
-      ).bind(finalPaymentStatus, rzpPaymentId, rzpSignature, orderId),
-      env.DB.prepare('INSERT INTO order_events (id, order_id, status, note) VALUES (?, ?, ?, ?)').bind(
-        newId('oe'),
-        orderId,
-        'placed',
-        stockRes.ok
+    const finalized = await finalizeRazorpayOrderPayment(env, {
+      orderId,
+      orderUserId,
+      items,
+      rzpPaymentId,
+      rzpSignature: verifiedVia === 'signature' ? rzpSignature : null,
+      eventNoteOk:
+        verifiedVia === 'signature'
           ? `Payment verified via Razorpay (${rzpPaymentId}). Queued for studio printing.`
-          : `Payment verified via Razorpay (${rzpPaymentId}), flagged for studio stock review.`
-      ),
-    ];
-    if (orderUserId) {
-      updateStmts.push(env.DB.prepare('DELETE FROM cart_items WHERE user_id = ?').bind(orderUserId));
+          : `Payment verified via Razorpay API fallback (${rzpPaymentId}) after client signature check failed. Queued for studio printing.`,
+      eventNoteStockReview:
+        verifiedVia === 'signature'
+          ? `Payment verified via Razorpay (${rzpPaymentId}), flagged for studio stock review.`
+          : `Payment verified via Razorpay API fallback (${rzpPaymentId}) after client signature check failed, flagged for studio stock review.`,
+    });
+
+    finalPaymentStatus = finalized.paymentStatus;
+
+    if (!finalized.claimed && finalPaymentStatus === 'verifying_razorpay') {
+      await new Promise((r) => setTimeout(r, 300));
+      const refreshed = await env.DB.prepare(
+        'SELECT payment_status, razorpay_payment_id FROM orders WHERE id = ? LIMIT 1'
+      )
+        .bind(orderId)
+        .first<{ payment_status: string; razorpay_payment_id: string | null }>();
+      finalPaymentStatus = String(refreshed?.payment_status || finalPaymentStatus);
+      if (refreshed?.razorpay_payment_id) storedPaymentId = refreshed.razorpay_payment_id;
     }
-    await env.DB.batch(updateStmts);
+
+    if (finalPaymentStatus === 'verifying_razorpay') {
+      return json(
+        { error: 'Payment verification is already in progress. Please wait a few seconds and retry.' },
+        409
+      );
+    }
+
+    if (finalPaymentStatus !== 'paid' && finalPaymentStatus !== 'paid_stock_review') {
+      return json(
+        { error: 'Payment status could not be finalized. Contact studio support with your payment ID.' },
+        409
+      );
+    }
   }
 
   // Mirror paid orders into Shopify Admin without ever failing payment confirmation.
@@ -103,6 +170,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
   return json({
     ok: true,
+    verifiedVia,
     shopifySync: shopifySync.skipped ? undefined : shopifySync,
     order: {
       id: orderId,
@@ -111,7 +179,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       paymentMethod: String(orderRow.payment_method),
       paymentStatus: finalPaymentStatus,
       razorpayOrderId: storedRzpOrderId,
-      razorpayPaymentId: rzpPaymentId,
+      razorpayPaymentId: storedPaymentId,
       subtotalInr: Number(orderRow.subtotal_inr),
       discountInr: Number(orderRow.discount_inr),
       shippingInr: Number(orderRow.shipping_inr),

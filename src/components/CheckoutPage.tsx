@@ -93,6 +93,19 @@ export function CheckoutPage({
   const [submitting, setSubmitting] = useState(false);
   const [statusNote, setStatusNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pendingVerify, setPendingVerify] = useState<{
+    orderId: string;
+    orderCode: string;
+    razorpayOrderId: string;
+    razorpayPaymentId: string;
+    razorpaySignature: string;
+    customerEmail: string;
+    addressSummary: string;
+    itemCount: number;
+    wasGuest: boolean;
+    deliveryRange: string;
+    deliveryWindow: string;
+  } | null>(null);
   const [confirmed, setConfirmed] = useState<{
     order: Order;
     customerEmail: string;
@@ -243,10 +256,52 @@ export function CheckoutPage({
     return null;
   };
 
+  const handleRetryVerification = async () => {
+    if (!pendingVerify) return;
+    setSubmitting(true);
+    setError(null);
+    setStatusNote('Checking payment status with Razorpay...');
+    try {
+      const verified = await api.verifyRazorpayPayment({
+        orderId: pendingVerify.orderId,
+        razorpayOrderId: pendingVerify.razorpayOrderId,
+        razorpayPaymentId: pendingVerify.razorpayPaymentId,
+        razorpaySignature: pendingVerify.razorpaySignature,
+      });
+      const snapshot = pendingVerify;
+      setPendingVerify(null);
+      setConfirmed({
+        order: verified.order,
+        customerEmail: snapshot.customerEmail,
+        addressSummary: snapshot.addressSummary,
+        itemCount: snapshot.itemCount,
+        wasGuest: snapshot.wasGuest,
+        deliveryRange: snapshot.deliveryRange,
+        deliveryWindow: snapshot.deliveryWindow,
+      });
+      onOrderPlaced(verified.order);
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+    } catch (verifyErr) {
+      setError(
+        verifyErr instanceof Error
+          ? verifyErr.message
+          : 'Payment verification failed. Do not pay again; retry verification or contact studio support.'
+      );
+    } finally {
+      setStatusNote(null);
+      setSubmitting(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setStatusNote(null);
+
+    if (pendingVerify) {
+      await handleRetryVerification();
+      return;
+    }
 
     if (step === 'details') {
       const validationError = validateDetails();
@@ -319,6 +374,7 @@ export function CheckoutPage({
         persistNewAddress();
 
         await new Promise<void>((resolve) => {
+          let handlerInvoked = false;
           const rzp = new window.Razorpay!({
             key: initiated.razorpay.keyId,
             amount: initiated.razorpay.amount,
@@ -330,36 +386,57 @@ export function CheckoutPage({
             theme: { color: '#111111' },
             modal: {
               ondismiss: () => {
+                if (handlerInvoked) {
+                  resolve();
+                  return;
+                }
                 setStatusNote('Payment cancelled. Your bag is unchanged so you can try again.');
                 setSubmitting(false);
                 resolve();
               },
             },
             handler: async (response) => {
+              if (handlerInvoked) return;
+              handlerInvoked = true;
+              const verifyPayload = {
+                orderId: initiated.order.id,
+                orderCode: initiated.order.orderCode,
+                razorpayOrderId: response.razorpay_order_id || initiated.razorpay.orderId,
+                razorpayPaymentId: response.razorpay_payment_id,
+                razorpaySignature: response.razorpay_signature || '',
+                customerEmail: activeEmail,
+                addressSummary,
+                itemCount,
+                wasGuest: !user,
+                deliveryRange: delivery.dateRangeLabel,
+                deliveryWindow: delivery.dayRangeLabel,
+              };
               try {
                 setStatusNote('Verifying payment with Razorpay...');
                 const verified = await api.verifyRazorpayPayment({
-                  orderId: initiated.order.id,
-                  razorpayOrderId: response.razorpay_order_id,
-                  razorpayPaymentId: response.razorpay_payment_id,
-                  razorpaySignature: response.razorpay_signature,
+                  orderId: verifyPayload.orderId,
+                  razorpayOrderId: verifyPayload.razorpayOrderId,
+                  razorpayPaymentId: verifyPayload.razorpayPaymentId,
+                  razorpaySignature: verifyPayload.razorpaySignature,
                 });
+                setPendingVerify(null);
                 setConfirmed({
                   order: verified.order,
-                  customerEmail: activeEmail,
-                  addressSummary,
-                  itemCount,
-                  wasGuest: !user,
-                  deliveryRange: delivery.dateRangeLabel,
-                  deliveryWindow: delivery.dayRangeLabel,
+                  customerEmail: verifyPayload.customerEmail,
+                  addressSummary: verifyPayload.addressSummary,
+                  itemCount: verifyPayload.itemCount,
+                  wasGuest: verifyPayload.wasGuest,
+                  deliveryRange: verifyPayload.deliveryRange,
+                  deliveryWindow: verifyPayload.deliveryWindow,
                 });
                 onOrderPlaced(verified.order);
                 window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
               } catch (verifyErr) {
+                setPendingVerify(verifyPayload);
                 setError(
                   verifyErr instanceof Error
                     ? verifyErr.message
-                    : 'Payment verification failed. Contact studio support with your payment ID.'
+                    : 'Payment verification failed. Do not pay again; retry verification or contact studio support.'
                 );
               } finally {
                 setStatusNote(null);
@@ -370,6 +447,7 @@ export function CheckoutPage({
           });
 
           rzp.on('payment.failed', (failure) => {
+            if (handlerInvoked) return;
             setError(
               failure.error?.description ||
                 'Payment did not go through. Your bag is unchanged; please try again.'
@@ -1135,23 +1213,37 @@ export function CheckoutPage({
 
               {statusNote && <p className="mt-4 text-[13px] text-[#4e4e4e]">{statusNote}</p>}
               {error && <p className="mt-4 text-[13px] font-medium text-[#991b1b]">{error}</p>}
+              {pendingVerify && (
+                <div className="mt-3 rounded-[12px] border border-[rgba(153,27,27,0.24)] bg-[#fef2f2] p-3.5 text-[12px] leading-[1.5] text-[#7f1d1d]">
+                  <p className="font-medium">Do not pay again for this order.</p>
+                  <p className="mt-1 tabular-nums">
+                    Order Ref: <strong>{pendingVerify.orderCode}</strong>
+                    <br />
+                    Payment ID: <strong>{pendingVerify.razorpayPaymentId}</strong>
+                  </p>
+                </div>
+              )}
 
               <button
                 type="submit"
                 disabled={submitting}
                 className="mt-6 h-12 w-full cursor-pointer rounded-full bg-[#111111] text-[14px] font-medium text-[#f2f2f2] transition-opacity hover:opacity-85 disabled:opacity-50"
               >
-                {step === 'details'
-                  ? 'Review & Confirm Details'
-                  : submitting
-                    ? razorpayEnabled
-                      ? 'Opening Razorpay...'
-                      : 'Placing Order...'
-                    : razorpayEnabled
-                      ? `Confirm & Pay ${formatInr(totalInr)}`
-                      : `Confirm Order · ${formatInr(totalInr)}`}
+                {pendingVerify
+                  ? submitting
+                    ? 'Checking Payment...'
+                    : 'Retry Verification'
+                  : step === 'details'
+                    ? 'Review & Confirm Details'
+                    : submitting
+                      ? razorpayEnabled
+                        ? 'Opening Razorpay...'
+                        : 'Placing Order...'
+                      : razorpayEnabled
+                        ? `Confirm & Pay ${formatInr(totalInr)}`
+                        : `Confirm Order · ${formatInr(totalInr)}`}
               </button>
-              {step === 'confirm' && (
+              {step === 'confirm' && !pendingVerify && (
                 <button
                   type="button"
                   onClick={() => {
