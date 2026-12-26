@@ -382,7 +382,6 @@ export async function syncOrderToShopify(env: Env, orderId: string): Promise<Sho
           paymentStatus === 'paid_stock_review' ? 'bypass' : 'decrement_ignoring_policy',
         send_receipt: Boolean(email),
         send_fulfillment_receipt: Boolean(email),
-        source_name: 'web',
         tags: tags.join(', '),
         note: noteParts.join('\n'),
         note_attributes: [
